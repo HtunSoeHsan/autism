@@ -1,0 +1,241 @@
+AI-Based Virtual Companion for Autism Support
+Introduction
+Autism Spectrum Disorder (ASD) သည် ကလ
+ူမှုဆက်ဆံလ ေးနှင် အ ြုအမူ ံိုစံမ ေးကို သက်လ
+အလ ြေအလေတစ်ြေို ဖစ်သည်။ Autism ရှလသ ကလ
+(Routine) အတိုင်ေး
+
+ေးမ ေး၏ ဆက်သွယ်လ
+
+ဆိုန ိုင်မှု၊
+
+က်လစန ိုင်လသ ဖွံ့ ဖဖြုေးမှုဆိုင်
+ေးအြေ ြုွံ့သည် လေစဉ်
+
+ို ်ငေ်ေးမ ေးကို ံိုမှေ်အစီအစဉ်
+
+ို ်လဆ င် ြေင်ေးကို ိုမိုအဆင်လ စွ ြေံစ ေး န ိုင်ဖ ီေး၊ Routine လ
+
+င်ေး
+
+ဲမှုမ ေးသည်
+
+စတ်ဖစီေးမှု ဖစ်လစန ိုင်သည်။
+ထိုအ င် Autism ကလ
+
+ေးမ ေးတွင် မမ၏ ြေံစ ေးြေ က်မ ေးကို လ
+
+ေ် သိုမဟိုတ် လဖ ်
+
+ြေက်ြေဲမှုမ ေး ရှန ိုင်လသ လ က င် မဘမ ေးနှင် လစ င်လရှ က်သူမ ေးအလေ ဖင် ကလ
+အလ ြေအလေကို ေ ေး
+
+ေ်
+
+ေး၏ Emotion
+
+ည် ေ် ြေက်ြေဲန ိုင်သည်။
+
+ဤ Project ၏ ည် ွ ယ်ြေ က်မှ Autism ကလ
+
+ေးမ ေးအတွက် Daily Routine Management
+
+နှင် Speech Emotion Recognition ါဝင်လသ အလထ က်အကူ ြုစေစ်တစ်ြေိုကို ဖေ်တီေး ေ် ဖစ်သည်။
+
+Objectives
+•
+
+Autism ကလ
+
+ေးမ ေးအတွက် လေစဉ် Routine စီမံြေေ်ြေွဲန ိုင်လသ Module တစ်ြေို ဖေ်တီေး ေ်။
+
+•
+
+သတ်မှတ်ထ ေးလသ အြေ ေ်လ
+
+•
+
+ကလ
+
+က်လသ အြေါ Alarm နှင် Reminder လ ေးန ိုင် ေ်။
+
+ေး၏ အသံကို Input အ ဖစ်
+
+က်ြေံ၍ ကလ
+
+ေး၏ Emotion ကို ြေေ်မှေ်ေး ေ်။
+
+Project Scope
+Daily Routine Management
+•
+
+Child Profile ဖေ်တီေး ြေင်ေး
+
+•
+
+Daily Routine ထည်သွင်ေး ြေင်ေး
+
+•
+
+Routine
+
+•
+•
+
+Alarm Notification
+Routine History ကည်ရှု ြေင်ေး
+
+င်ဆင် ြေင်ေး / ဖ က် ြေင်ေး
+
+Emotion Recognition
+•
+•
+•
+•
+•
+•
+•
+
+Voice Recording
+Speech-to-Text Conversion
+Text Cleaning
+NLP Processing
+Feature Extraction
+Machine Learning Classification
+Emotion Result Display
+
+ြေေ်မှေ်ေးမည် Emotion မ ေး •
+•
+•
+•
+•
+•
+
+Happy
+Sad
+Angry
+Fear
+Bored
+Neutral
+
+System Architecture
+Autism Support System
+|
+--------------------------|
+|
+Daily Routine Module
+Emotion Recognition Module
+|
+|
+Create Routine
+Voice Input
+|
+|
+Alarm Reminder
+Speech-to-Text
+|
+|
+Routine History
+NLP Processing
+|
+Machine Learning
+|
+Emotion Prediction
+
+Technologies
+အပိုင်း
+
+အသ ို်းပပြုမည Technology
+
+Programming Language
+Machine Learning
+NLP
+Speech Recognition
+Database
+GUI
+Alarm System
+Text-to-Speech
+
+Python
+Scikit-learn
+NLTK / spaCy
+Whisper / SpeechRecognition
+SQLite / MySQL
+Tkinter / CustomTkinter
+schedule, plyer
+pyttsx3
+
+Methodology
+ြု
+
+1. Requirement Analysis
+
+ို ် ြေင်ေး
+
+2. System Design လ ေးဆွဲ ြေင်ေး
+3. Database Design
+
+ြု
+
+ို ် ြေင်ေး
+
+4. Routine Module Development
+5. Speech Emotion Module Development
+6. Dataset င်ဆင် ြေင်ေး
+7. Machine Learning Model Training
+8. Testing နှင် Evaluation ြု ို ် ြေင်ေး
+9. Documentation လ ေးသ ေး ြေင်ေး
+
+Expected Output
+•
+
+မဘမ ေးက ကလ
+
+ေး၏ Daily Routine ထည်န ိုင်မည်။
+
+•
+
+သတ်မှတ်ထ ေးလသ အြေ ေ်တွင် Reminder လ ေးန ိုင်မည်။
+
+•
+
+ကလ
+
+•
+
+Voice ကို Text လ
+
+•
+
+AI Model ဖင် Emotion ြေေ်မှေ်ေးန ိုင်မည်။
+
+•
+
+Routine Record နှင် Emotion Record မ ေးကို သမ်ေးဆည်ေးန ိုင်မည်။
+
+ေး၏ Voice ကို Record
+
+ို ်န ိုင်မည်။
+
+င်ေးန ိုင်မည်။
+
+Conclusion
+ဤ Project သည် Autism ကလ
+
+ေးမ ေးအတွက် အလထ က်အကူ ြုန ိုင်လသ System တစ်ြေိုကို
+
+ဖေ်တီေး ေ် ည် ွ ယ်ထ ေးသည်။ Daily Routine Management Module သည် ကလ
+လေစဉ်
+
+ို ်ငေ်ေးမ ေးကို စေစ်တက
+
+Recognition Module သည် ကလ
+
+ေးမ ေး၏
+
+ို ်လဆ င်န ိုင် ေ် ကူညီလ ေးမည် ဖစ်ဖ ီေး၊ Speech Emotion
+ေး၏ အသံမှ Emotion ကို Machine Learning နှင် NLP
+
+ေည်ေး ည မ ေးအသံိုေး ြု၍ ြေေ်မှေ်ေးလ ေးမည် ဖစ်သည်။
+
+

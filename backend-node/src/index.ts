@@ -1,0 +1,714 @@
+import express from "express";
+import http from "http";
+import { Server } from "socket.io";
+import cors from "cors";
+import dotenv from "dotenv";
+import { PrismaClient } from "@prisma/client";
+import crypto from "crypto";
+
+dotenv.config();
+
+const prisma = new PrismaClient();
+
+// Auto-seed default developer child profile to prevent foreign key errors
+async function seedDefaultChild() {
+  try {
+    const defaultEmail = "caregiver@companion.com";
+    const user = await prisma.user.upsert({
+      where: { email: defaultEmail },
+      update: {},
+      create: {
+        email: defaultEmail,
+        passwordHash: "$2b$10$defaultpasswordhashplaceholder",
+        phoneNumber: "+95912345678"
+      }
+    });
+
+    await prisma.child.upsert({
+      where: { id: "sample-child-id-123" },
+      update: {},
+      create: {
+        id: "sample-child-id-123",
+        parentId: user.id,
+        name: "Aung Aung",
+        age: 7,
+        sensoryPreferences: {
+          brightness: 80,
+          volume: 50,
+          animationSpeed: 1.0,
+          themeColor: "pastel-blue"
+        }
+      }
+    });
+    console.log("Default development child profile ('sample-child-id-123') ensured in database.");
+  } catch (err: any) {
+    console.error("Warning: Seeding default child failed:", err.message);
+  }
+}
+seedDefaultChild();
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server, {
+  cors: {
+    origin: "*",
+    methods: ["GET", "POST"]
+  }
+});
+
+const PORT = process.env.PORT || 4001;
+
+app.use(cors());
+app.use(express.json({ limit: "50mb" }));
+app.use(express.urlencoded({ limit: "50mb", extended: true }));
+
+// REST APIs
+app.get("/api/health", (req, res) => {
+  res.json({ status: "healthy", service: "autism-companion-gateway" });
+});
+
+// Create caregiver user and child profile placeholder
+app.post("/api/setup", async (req, res) => {
+  const { email, passwordHash, childName, childAge } = req.body;
+  try {
+    const user = await prisma.user.upsert({
+      where: { email },
+      update: {},
+      create: {
+        email,
+        passwordHash,
+        phoneNumber: "+95912345678"
+      }
+    });
+
+    const child = await prisma.child.create({
+      data: {
+        parentId: user.id,
+        name: childName,
+        age: parseInt(childAge) || 7,
+        sensoryPreferences: {
+          brightness: 80,
+          volume: 50,
+          animationSpeed: 1.0,
+          themeColor: "pastel-blue"
+        }
+      }
+    });
+
+    res.json({ success: true, user, child });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Get caregiver dashboard data (EmotionLogs & ActivityLogs)
+app.get("/api/caregiver/dashboard/:childId", async (req, res) => {
+  const { childId } = req.params;
+  try {
+    const emotionLogs = await prisma.emotionLog.findMany({
+      where: { childId },
+      orderBy: { createdAt: "desc" },
+      take: 20
+    });
+
+    const activityLogs = await prisma.activityLog.findMany({
+      where: { childId },
+      orderBy: { createdAt: "desc" },
+      take: 20
+    });
+
+    res.json({ emotionLogs, activityLogs });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Save direct logs
+app.post("/api/logs/emotion", async (req, res) => {
+  const { childId, emotionType, anxietyLevel, pitchToneRef } = req.body;
+  try {
+    const log = await prisma.emotionLog.create({
+      data: {
+        childId,
+        emotionType,
+        anxietyLevel: parseFloat(anxietyLevel) || 0.0,
+        pitchToneRef
+      }
+    });
+    res.json({ success: true, log });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+app.post("/api/logs/activity", async (req, res) => {
+  const { childId, activityType, completionRate, duration } = req.body;
+  try {
+    const log = await prisma.activityLog.create({
+      data: {
+        childId,
+        activityType,
+        completionRate: parseFloat(completionRate) || 1.0,
+        duration: parseInt(duration) || 0
+      }
+    });
+    res.json({ success: true, log });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Analyze recorded speech using FastAPI AI engine and store logs
+app.post("/api/analyze-speech", async (req, res) => {
+  const { childId, audioBase64, transcription } = req.body;
+  if (!childId || !audioBase64) {
+    return res.status(400).json({ success: false, error: "Missing childId or audioBase64" });
+  }
+
+  try {
+    // 1. Forward request to FastAPI AI service
+    const aiResponse = await fetch("http://localhost:8001/analyze-audio-emotion", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ 
+        audio_base64: audioBase64, 
+        transcription: transcription || "" 
+      })
+    });
+
+    if (!aiResponse.ok) {
+      const errText = await aiResponse.text();
+      throw new Error(`AI service failure: ${errText}`);
+    }
+
+    const aiResult = (await aiResponse.json()) as {
+      emotion: string;
+      anxiety_level: number;
+      pitch_hz: number;
+      intensity_db: number;
+      explanation: string;
+    };
+
+    // 2. Save emotion analysis in the database
+    const log = await prisma.emotionLog.create({
+      data: {
+        childId,
+        emotionType: aiResult.emotion,
+        anxietyLevel: aiResult.anxiety_level,
+        pitchToneRef: {
+          pitch: aiResult.pitch_hz,
+          intensity: aiResult.intensity_db,
+          explanation: aiResult.explanation
+        }
+      }
+    });
+
+    // 3. Sync update to Caregiver Portal
+    io.to(childId).emit("caregiver_dashboard_update", {
+      childId,
+      emotionType: aiResult.emotion,
+      anxietyLevel: aiResult.anxiety_level,
+      timestamp: new Date()
+    });
+
+    // 4. Crisis check and alert triggering
+    if (aiResult.anxiety_level >= 0.75) {
+      io.to(childId).emit("crisis_alert", {
+        childId,
+        anxietyLevel: aiResult.anxiety_level,
+        message: `Meltdown Warning! High stress detected: "${aiResult.explanation}"`
+      });
+    }
+
+    res.json({ success: true, log, aiResult });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+app.post("/api/analyze-drawing", async (req, res) => {
+  const { imageBase64 } = req.body;
+  if (!imageBase64) {
+    return res.status(400).json({ success: false, error: "Missing imageBase64" });
+  }
+
+  try {
+    const aiResponse = await fetch("http://localhost:8001/api/analyze-drawing", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image_base64: imageBase64 })
+    });
+
+    if (!aiResponse.ok) {
+      const errText = await aiResponse.text();
+      throw new Error(`AI service failure: ${errText}`);
+    }
+
+    const aiResult = (await aiResponse.json()) as {
+      detected_object: string;
+      feedback: string;
+    };
+
+    res.json({ success: true, aiResult });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// --- TEACHER AUTHENTICATION HELPERS ---
+const JWT_SECRET = process.env.JWT_SECRET || "default_super_secret_key_123456";
+
+function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const hash = crypto.pbkdf2Sync(password, salt, 1000, 64, "sha512").toString("hex");
+  return `${salt}:${hash}`;
+}
+
+function verifyPassword(password: string, storedHash: string): boolean {
+  try {
+    const [salt, hash] = storedHash.split(":");
+    const checkHash = crypto.pbkdf2Sync(password, salt, 1000, 64, "sha512").toString("hex");
+    return hash === checkHash;
+  } catch (e) {
+    return false;
+  }
+}
+
+function generateToken(userId: string): string {
+  const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({ userId, exp: Date.now() + 7 * 24 * 60 * 60 * 1000 })).toString("base64url");
+  const signature = crypto.createHmac("sha256", JWT_SECRET).update(`${header}.${payload}`).digest("base64url");
+  return `${header}.${payload}.${signature}`;
+}
+
+function verifyToken(token: string): string | null {
+  try {
+    const [header, payload, signature] = token.split(".");
+    const expectedSignature = crypto.createHmac("sha256", JWT_SECRET).update(`${header}.${payload}`).digest("base64url");
+    if (signature !== expectedSignature) return null;
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf-8"));
+    if (data.exp < Date.now()) return null;
+    return data.userId;
+  } catch (err) {
+    return null;
+  }
+}
+
+// Authentication Middleware
+function authenticate(req: any, res: any, next: any) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return res.status(401).json({ error: "Unauthorized access token required" });
+  }
+  const token = authHeader.split(" ")[1];
+  const userId = verifyToken(token);
+  if (!userId) return res.status(401).json({ error: "Invalid or expired token" });
+  req.userId = userId;
+  next();
+}
+
+// --- AUTH API ENDPOINTS ---
+app.post("/api/auth/register", async (req, res) => {
+  const { email, password, phoneNumber } = req.body;
+  if (!email || !password) return res.status(400).json({ error: "Missing email or password" });
+  try {
+    const existing = await prisma.user.findUnique({ where: { email } });
+    if (existing) return res.status(400).json({ error: "Email already registered" });
+    
+    const passwordHash = hashPassword(password);
+    const user = await prisma.user.create({
+      data: { email, passwordHash, phoneNumber }
+    });
+    const token = generateToken(user.id);
+    res.json({ success: true, token, user: { id: user.id, email: user.email } });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/api/auth/login", async (req, res) => {
+  const { email, password } = req.body;
+  if (!email || !password) return res.status(400).json({ error: "Missing email or password" });
+  try {
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (!user || !verifyPassword(password, user.passwordHash)) {
+      return res.status(401).json({ error: "Invalid email or password" });
+    }
+    const token = generateToken(user.id);
+    res.json({ success: true, token, user: { id: user.id, email: user.email } });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get("/api/auth/me", authenticate, async (req: any, res) => {
+  try {
+    const user = await prisma.user.findUnique({ where: { id: req.userId } });
+    if (!user) return res.status(404).json({ error: "User not found" });
+    res.json({ success: true, user: { id: user.id, email: user.email } });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// --- CHILD PROFILES MANAGEMENT APIs ---
+app.get("/api/caregiver/children", authenticate, async (req: any, res) => {
+  try {
+    const children = await prisma.child.findMany({
+      where: { parentId: req.userId }
+    });
+    res.json({ success: true, children });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/api/caregiver/child", authenticate, async (req: any, res) => {
+  const { name, age, sensoryPreferences } = req.body;
+  if (!name || !age) return res.status(400).json({ error: "Missing child name or age" });
+  try {
+    const child = await prisma.child.create({
+      data: {
+        parentId: req.userId,
+        name,
+        age: parseInt(age) || 7,
+        sensoryPreferences: sensoryPreferences || {
+          soundSensitivity: "medium",
+          colorPreference: "cool",
+          avatarType: "bear",
+          interests: []
+        }
+      }
+    });
+    res.json({ success: true, child });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// --- ROUTINES MANAGEMENT APIs ---
+app.get("/api/routines/:childId", async (req, res) => {
+  const { childId } = req.params;
+  try {
+    const routines = await prisma.routine.findMany({
+      where: { childId },
+      include: { tasks: { orderBy: { orderIndex: "asc" } } }
+    });
+
+    // Self-healing daily task reset: if task updated on a previous day, reset completion
+    const todayStr = new Date().toDateString();
+    for (const r of routines) {
+      for (const t of r.tasks) {
+        if (t.isCompleted && new Date(t.updatedAt).toDateString() !== todayStr) {
+          await prisma.routineTask.update({
+            where: { id: t.id },
+            data: { isCompleted: false }
+          });
+          t.isCompleted = false; // reflect reset in output
+        }
+      }
+    }
+
+    res.json({ success: true, routines });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/api/routines", authenticate, async (req: any, res) => {
+  const { childId, title, icon } = req.body;
+  if (!childId || !title) return res.status(400).json({ error: "Missing childId or title" });
+  try {
+    const child = await prisma.child.findUnique({ where: { id: childId } });
+    if (!child || child.parentId !== req.userId) {
+      return res.status(403).json({ error: "Access denied" });
+    }
+    const routine = await prisma.routine.create({
+      data: { childId, title, icon: icon || "☀️" }
+    });
+    res.json({ success: true, routine });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/api/routines/task", authenticate, async (req: any, res) => {
+  const { routineId, title, time, icon, orderIndex } = req.body;
+  if (!routineId || !title || !time || !icon) {
+    return res.status(400).json({ error: "Missing task details" });
+  }
+  try {
+    const task = await prisma.routineTask.create({
+      data: {
+        routineId,
+        title,
+        time,
+        icon,
+        orderIndex: parseInt(orderIndex) || 0
+      }
+    });
+    res.json({ success: true, task });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/api/routines/task/complete", async (req, res) => {
+  const { taskId } = req.body;
+  if (!taskId) return res.status(400).json({ error: "Missing taskId" });
+  try {
+    const task = await prisma.routineTask.update({
+      where: { id: taskId },
+      data: { isCompleted: true }
+    });
+    await prisma.routineHistory.create({
+      data: { taskId }
+    });
+
+    const routine = await prisma.routine.findUnique({ where: { id: task.routineId } });
+    if (routine) {
+      await prisma.activityLog.create({
+        data: {
+          childId: routine.childId,
+          activityType: `Completed routine: ${task.title}`,
+          completionRate: 1.0,
+          duration: 5
+        }
+      });
+      // Notify parent dashboard that an activity was logged
+      io.to(routine.childId).emit("caregiver_dashboard_update", {
+        childId: routine.childId,
+        emotionType: "Happy",
+        anxietyLevel: 0.1,
+        timestamp: new Date()
+      });
+    }
+
+    res.json({ success: true, task });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// --- RECOMMENDATION ENGINE FOR YOUTUBE, SPOTIFY & NEWS API ---
+const YOUTUBE_API_KEY = process.env.YOUTUBE_API_KEY || "";
+const SPOTIFY_CLIENT_ID = process.env.SPOTIFY_CLIENT_ID || "";
+const SPOTIFY_CLIENT_SECRET = process.env.SPOTIFY_CLIENT_SECRET || "";
+const NEWS_API_KEY = process.env.NEWS_API_KEY || "";
+
+
+
+async function getSpotifyToken() {
+  if (!SPOTIFY_CLIENT_ID || !SPOTIFY_CLIENT_SECRET) return null;
+  try {
+    const creds = Buffer.from(`${SPOTIFY_CLIENT_ID}:${SPOTIFY_CLIENT_SECRET}`).toString("base64");
+    const res = await fetch("https://accounts.spotify.com/api/token", {
+      method: "POST",
+      headers: {
+        "Authorization": `Basic ${creds}`,
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      body: "grant_type=client_credentials"
+    });
+    if (!res.ok) return null;
+    const data: any = await res.json();
+    return data.access_token;
+  } catch (err) {
+    console.error("Spotify Auth Token failed:", err);
+    return null;
+  }
+}
+
+async function searchSpotify(query: string, token: string) {
+  try {
+    const res = await fetch(`https://api.spotify.com/v1/search?q=${encodeURIComponent(query)}&type=playlist&limit=3`, {
+      headers: { "Authorization": `Bearer ${token}` }
+    });
+    if (!res.ok) return [];
+    const data: any = await res.json();
+    return (data.playlists?.items || []).map((item: any) => ({
+      id: item.id,
+      title: item.name,
+      image: item.images?.[0]?.url || "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=300&h=300&q=80",
+      url: item.external_urls?.spotify
+    }));
+  } catch (err) {
+    console.error("Spotify Search failed:", err);
+    return [];
+  }
+}
+
+async function searchYouTube(query: string) {
+  if (!YOUTUBE_API_KEY) return [];
+  try {
+    const res = await fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&q=${encodeURIComponent(query)}&type=video&maxResults=3&key=${YOUTUBE_API_KEY}`);
+    if (!res.ok) return [];
+    const data: any = await res.json();
+    return (data.items || []).map((item: any) => ({
+      id: item.id?.videoId,
+      title: item.snippet?.title,
+      thumbnail: item.snippet?.thumbnails?.medium?.url || "https://images.unsplash.com/photo-1518241353330-0f7941c2d9b5?auto=format&fit=crop&w=400&h=225&q=80",
+      url: `https://www.youtube.com/watch?v=${item.id?.videoId}`
+    }));
+  } catch (err) {
+    console.error("YouTube Search failed:", err);
+    return [];
+  }
+}
+
+async function searchNews(query: string) {
+  if (!NEWS_API_KEY) return [];
+  try {
+    const res = await fetch(`https://newsapi.org/v2/everything?q=${encodeURIComponent(query)}&pageSize=3&apiKey=${NEWS_API_KEY}`, {
+      headers: { "User-Agent": "AutismCompanionApp" }
+    });
+    if (!res.ok) return [];
+    const data: any = await res.json();
+    return (data.articles || []).map((item: any) => ({
+      title: item.title,
+      description: item.description,
+      url: item.url,
+      source: item.source?.name || "News Resource"
+    }));
+  } catch (err) {
+    console.error("News Search failed:", err);
+    return [];
+  }
+}
+
+app.get("/api/recommendations", async (req, res) => {
+  const childId = req.query.childId as string;
+  const emotion = (req.query.emotion as string || "happy").toLowerCase();
+
+  try {
+    let motivators: string[] = [];
+    if (childId) {
+      const child = await prisma.child.findUnique({ where: { id: childId } });
+      if (child && child.sensoryPreferences) {
+        const prefs = child.sensoryPreferences as any;
+        if (prefs.interests) motivators = prefs.interests;
+      }
+    }
+
+    const motivatorStr = motivators.length > 0 ? motivators[0] : "";
+    const isCrisis = ["anxious", "angry", "sad", "fear"].includes(emotion);
+
+    // Formulate queries
+    let ytQuery = isCrisis ? "kids calming breathing exercise guides" : "kids fun learning cartoon";
+    let spotifyQuery = isCrisis ? "relaxing kids ambient music piano" : "upbeat happy disney kids instrumental";
+    let newsQuery = isCrisis ? "autism sensory calming tips parenting" : "sensory activities positive parenting";
+
+    if (motivatorStr && !isCrisis) {
+      ytQuery = `${motivatorStr} for kids learning`;
+      newsQuery = `autism sensory play ${motivatorStr}`;
+    }
+
+    // Call APIs
+    let ytResult: any[] = [];
+    let spotifyResult: any[] = [];
+    let newsResult: any[] = [];
+
+    // Spotify token & search
+    const spotifyToken = await getSpotifyToken();
+    if (spotifyToken) {
+      spotifyResult = await searchSpotify(spotifyQuery, spotifyToken);
+    }
+    // YouTube search
+    ytResult = await searchYouTube(ytQuery);
+    // News search
+    newsResult = await searchNews(newsQuery);
+
+
+
+    res.json({
+      success: true,
+      emotion,
+      queries: { ytQuery, spotifyQuery, newsQuery },
+      recommendations: {
+        videos: ytResult,
+        music: spotifyResult,
+        articles: newsResult
+      }
+    });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// --- BACKGROUND ROUTINE ALARM CHECK SCHEDULER ---
+function formatCurrentTime12H(): string {
+  const d = new Date();
+  let hours = d.getHours();
+  const minutes = d.getMinutes();
+  const ampm = hours >= 12 ? 'PM' : 'AM';
+  hours = hours % 12;
+  hours = hours ? hours : 12; // the hour '0' should be '12'
+  const minStr = minutes < 10 ? '0' + minutes : minutes;
+  const hrStr = hours < 10 ? '0' + hours : hours;
+  return `${hrStr}:${minStr} ${ampm}`;
+}
+
+setInterval(async () => {
+  try {
+    const now12H = formatCurrentTime12H();
+    const matchingTasks = await prisma.routineTask.findMany({
+      where: {
+        time: now12H,
+        isCompleted: false
+      },
+      include: {
+        routine: true
+      }
+    });
+
+    for (const task of matchingTasks) {
+      console.log(`Alarm triggered for task "${task.title}" at ${task.time}`);
+      io.to(task.routine.childId).emit("routine_alarm", {
+        taskId: task.id,
+        title: task.title,
+        icon: task.icon,
+        time: task.time
+      });
+    }
+  } catch (err) {
+    console.error("Alarm check scheduler failed:", err);
+  }
+}, 60000);
+
+// Socket.io Real-time Operations
+io.on("connection", (socket) => {
+  console.log(`User connected: ${socket.id}`);
+
+  // Join a unique channel for the child profile
+  socket.on("join_session", (childId: string) => {
+    socket.join(childId);
+    console.log(`Socket ${socket.id} joined session room: ${childId}`);
+  });
+
+  // Listener for live stress/emotion updates from child's browser
+  socket.on("child_state_update", (data: { childId: string; emotionType: string; anxietyLevel: number }) => {
+    // Broadcast status to the caregiver portal listening to the same room
+    io.to(data.childId).emit("caregiver_dashboard_update", {
+      childId: data.childId,
+      emotionType: data.emotionType,
+      anxietyLevel: data.anxietyLevel,
+      timestamp: new Date()
+    });
+
+    // Meltdown Prevention: Send immediate alarm notification if anxiety level exceeds 0.75
+    if (data.anxietyLevel >= 0.75) {
+      io.to(data.childId).emit("crisis_alert", {
+        childId: data.childId,
+        anxietyLevel: data.anxietyLevel,
+        message: "Meltdown Warning! High stress detected. Initiating soothing procedures."
+      });
+    }
+  });
+
+  socket.on("disconnect", () => {
+    console.log(`User disconnected: ${socket.id}`);
+  });
+});
+
+server.listen(PORT, () => {
+  console.log(`Express and Socket.io gateway running on port ${PORT}`);
+});

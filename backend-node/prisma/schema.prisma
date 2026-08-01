@@ -1,0 +1,131 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  phoneNumber  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  children     Child[]
+}
+
+model Child {
+  id                 String        @id @default(uuid())
+  parentId           String
+  name               String
+  age                Int
+  sensoryPreferences Json
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  activityLogs       ActivityLog[]
+  parent             User          @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  emotionLogs        EmotionLog[]
+  routines           Routine[]
+  mediaFeedbacks     MediaFeedback[]
+  caregiverAlerts    CaregiverAlert[]
+}
+
+model MediaItem {
+  id             String          @id @default(uuid())
+  title          String
+  modality       String          // "breathing", "rain_sounds", "nature_video", "lofi_music", "avatar_anim", "game", "tactile_play", "family_media", "silence"
+  mediaUrl       String?
+  sensoryTags    Json            // ["loud", "bright_flashing", "fast_tempo"]
+  isPersonalized Boolean         @default(false)
+  assignedChildId String?
+  isEnabled      Boolean         @default(true)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  feedbacks      MediaFeedback[]
+}
+
+model MediaFeedback {
+  id           String    @id @default(uuid())
+  mediaId      String
+  mediaItem    MediaItem @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  childId      String
+  child        Child     @relation(fields: [childId], references: [id], onDelete: Cascade)
+  successCount Float     @default(0.0)
+  failureCount Float     @default(0.0)
+  lastUsedAt   DateTime  @default(now())
+}
+
+model CaregiverAlert {
+  id          String   @id @default(uuid())
+  childId     String
+  child       Child    @relation(fields: [childId], references: [id], onDelete: Cascade)
+  alertType   String   // "MELTDOWN_PROLONGED", "HIGH_ANXIETY"
+  anxietyScore Float
+  isResolved  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
+
+model EmotionLog {
+  id           String   @id @default(uuid())
+  childId      String
+  emotionType  String
+  anxietyLevel Float
+  pitchToneRef Json?
+  createdAt    DateTime @default(now())
+  child        Child    @relation(fields: [childId], references: [id], onDelete: Cascade)
+}
+
+model ActivityLog {
+  id             String   @id @default(uuid())
+  childId        String
+  activityType   String
+  completionRate Float
+  duration       Int
+  createdAt      DateTime @default(now())
+  child          Child    @relation(fields: [childId], references: [id], onDelete: Cascade)
+}
+
+model Routine {
+  id        String        @id @default(uuid())
+  childId   String
+  title     String
+  icon      String?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  child     Child         @relation(fields: [childId], references: [id], onDelete: Cascade)
+  tasks     RoutineTask[]
+}
+
+model RoutineTask {
+  id          String           @id @default(uuid())
+  routineId   String
+  title       String
+  time        String
+  icon        String
+  isCompleted Boolean          @default(false)
+  orderIndex  Int
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  routine     Routine          @relation(fields: [routineId], references: [id], onDelete: Cascade)
+  history     RoutineHistory[]
+}
+
+model RoutineHistory {
+  id          String      @id @default(uuid())
+  taskId      String
+  completedAt DateTime    @default(now())
+  task        RoutineTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model spatial_ref_sys {
+  srid      Int     @id
+  auth_name String? @db.VarChar(256)
+  auth_srid Int?
+  srtext    String? @db.VarChar(2048)
+  proj4text String? @db.VarChar(2048)
+}
+

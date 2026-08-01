@@ -1,0 +1,58 @@
+THESIS PROPOSAL (အဆိုပြုလွှာ)
+Project Title (သုတေသနခေါင်းစဉ်)
+Personalized Context-Aware Recommendation and De-escalation System for Autism Support Companions (Autism အထောက်အကူပြု Virtual Companion အတွက် ကလေးတစ်ဦးချင်းစီ၏ အာရုံခံစားမှုနှင့် စိတ်ခံစားမှုအလိုက် သင့်လျော်သော အကူအညီများ အလိုအလျောက် ရွေးချယ်ပေးသည့်စနစ်)
+၁။ Introduction & Background (နိဒါန်းနှင့် ပြဿနာနောက်ခံ)
+Autism ရှိသော ကလေးငယ်များသည် နေ့စဉ်လူမှုဘဝတွင် စိတ်ဖိစီးမှုနှင့် စိတ်လှုပ်ရှားမှု (Anxiety & Meltdown) များကို ခံစားရလေ့ရှိပါသည်။ ထိုအခါ ၎င်းတို့ကို စိတ်ငြိမ်းအေးစေရန် ကူညီပေးမည့် သီချင်းများ၊ ဗီဒီယိုများနှင့် လေ့ကျင့်ခန်းများ လိုအပ်သည်။
+သို့သော် ကလေးတစ်ဦးစီ၏ အာရုံခံစားနိုင်စွမ်း (အသံ၊ အလင်း sensitivities) နှင့် စိတ်ဝင်စားမှုများသည် မတူညီကြပါ။ ထို့ကြောင့် ဤသုတေသနတွင် ကလေး၏ လက်ရှိ စိတ်လှုပ်ရှားမှုအခြေအနေ (Emotion)၊ အာရုံခံစားမှု သတ်မှတ်ချက် (Sensory Profile) နှင့် ယခင်က မည်သည့်အရာဖြင့် စိတ်အေးသွားခဲ့ဖူးသလဲ (History Feedback) တို့အပေါ် မူတည်ပြီး ကလေးတစ်ဦးစီအတွက် အကိုက်ညီဆုံးသော နည်းလမ်းကို အလိုအလျောက် ရွေးချယ်အကြံပြုပေးမည့် Personalized Context-Aware Recommendation Engine တစ်ခု တည်ဆောက်ရန် ရည်ရွယ်ပါသည်။
+၂။ Objectives (သုတေသန၏ ရည်ရွယ်ချက်များ)
+ကလေးများအတွက် ဘေးကင်းပြီး စိတ်ချရသော သီချင်း၊ ဗီဒီယိုနှင့် စိတ်ငြိမ်လေ့ကျင့်ခန်းများ ပါဝင်သည့် Therapeutic Catalog (မီဒီယာစာရင်း) တစ်ခု တည်ဆောက်ရန်။
+ကလေးတစ်ဦးချင်းစီ၏ အာရုံခံနိုင်စွမ်းအလိုက် (ဥပမာ- အသံစူးရှလွယ်ခြင်း၊ အလင်းစူးရှလွယ်ခြင်း) သင့်လျော်သော မီဒီယာများကို စနစ်တကျ စစ်ထုတ်ပေးမည့် Sensory Filtering စနစ် ပြုလုပ်ရန်။
+ကလေး၏ စိတ်ငြိမ်သွားနှုန်းအပေါ် မူတည်ပြီး စနစ်က ပိုမိုတိကျစွာ ညွှန်းဆိုတတ်လာစေရန် Dynamic Learning (အလိုအလျောက် သင်ယူစနစ်) တည်ဆောက်ရန်။
+မိဘ/ဆရာများအတွက် ကလေး၏ meltdown ဖြစ်စေသော အကြောင်းရင်းများကို သိရှိနိုင်မည့် Trigger Analytics Dashboard တည်ဆောက်ရန်။
+၃။ System Flow (စနစ်အလုပ်လုပ်ပုံ အဆင့်ဆင့်)
+graph TD    %% Define Nodes    Client[1. Next.js Frontend - Child Dashboard]    FastAPI[2. FastAPI AI & Recommendation Service]    DB[(3. PostgreSQL Database)]    %% Connections    Client -->|Request Recs on Anxiety/Meltdown| FastAPI    FastAPI -->|Query Profile & Media Catalog| DB    DB -->|Return Profile & Media List| FastAPI    FastAPI -->|Filter Sensory Settings & Calculate Score| FastAPI    FastAPI -->|Send Calming Media List| Client    Client -->|Send Interaction Duration & Anxiety Drop Feedback| FastAPI    FastAPI -->|Update Success/Failure Counts| DB
+System Flow Steps (စနစ်လည်ပတ်မှု အဆင့်များ):
+Request: Client (Next.js Dashboard) requests calming recommendations when the child’s anxiety score increases.
+Database Query: FastAPI queries the child’s sensory profile and the available calming media catalog from PostgreSQL.
+Filtering & Scoring: FastAPI filters out sensitive media and calculates scores for the remaining media items.
+Response: FastAPI sends the ranked calming media list back to the Next.js Dashboard.
+Feedback Loop: Next.js tracks the child’s response and sends the interaction duration and stress reduction results back to FastAPI.
+Database Update: FastAPI updates the success/failure parameters in PostgreSQL database.
+၄။ Technology Stack (အသုံးပြုမည့် နည်းပညာများ)
+ဆရာ/မများ နားလည်လွယ်စေရန် ဤစနစ်တွင် အသုံးပြုမည့် အဓိကနည်းပညာများကို အောက်ပါအတိုင်း သတ်မှတ်ထားပါသည်-
+Programming Language: Python (Recommendation engine ၏ အမှတ်ပေးစနစ်နှင့် ML logic များ ရေးသားရန်)
+Web Framework: FastAPI (အကြံပြုချက်များကို API endpoint အဖြစ် Next.js frontend ဆီသို့ လျင်မြန်စွာ ပေးပို့ရန်)
+Database: PostgreSQL (ကလေး၏ အာရုံခံစားမှု settings၊ မီဒီယာစာရင်းများနှင့် ကလေး၏ တုံ့ပြန်မှုမှတ်တမ်းများကို စနစ်တကျသိမ်းရန်)
+Database ORM: Prisma (Database ထဲရှိ data များကို လုံခြုံမြန်ဆန်စွာ ဆွဲယူဖတ်ရှုရန်)
+Communication Gateway: REST API & WebSockets (Socket.io) (ကလေး၏ စိတ်လှုပ်ရှားမှုနှင့် အကြံပြုချက်များကို visual dashboard ပေါ်တွင် real-time အပြန်အလှန် ပေးပို့ရန်)
+၅။ Research Methodology & Logic (သုတေသနလုပ်ငန်းစဉ်နှင့် ဆုံးဖြတ်ချက် Logic)
+ဤသုတေသန၏ အဓိကလုပ်ငန်းစဉ်ကြီးကို အပိုင်း (၃) ပိုင်းဖြင့် ခွဲခြားတည်ဆောက်ပါမည်-
+graph TD    Start([Start]) --> Step1[Phase 1: Database Curation]    Step1 --> Step2[Phase 2: Sensory Filtering Process]    Step2 --> Step3[Phase 3: Dynamic Learning Loop]    Step3 --> End([End])
+Phase 1: Database Curation (စိတ်ချရသော မီဒီယာစာရင်း ပြုစုခြင်း)
+Database တွင် Autism ကလေးငယ်များအတွက် သင့်လျော်သော သီချင်းများ၊ ဗီဒီယိုများနှင့် အသက်ရှူလေ့ကျင့်ခန်းများ စာရင်းကို သီးသန့်စုဆောင်း သိမ်းဆည်းထားမည်။
+Phase 2: Sensory Filtering Logic (ကလေး၏ sensitivity အလိုက် စစ်ထုတ်ခြင်း)
+ကလေး၏ sensory settings အပေါ်မူတည်ပြီး မသင့်လျော်သော မီဒီယာများကို အောက်ပါ ဆုံးဖြတ်ချက် Logic အတိုင်း အလိုအလျောက် စစ်ထုတ်ဖယ်ရှားပါမည်-
+ကလေး၏ Sensitivity (Input)
+မီဒီယာအမျိုးအစား
+စနစ်၏ တုံ့ပြန်မှု (System Action)
+အသံခံနိုင်ရည်နည်းခြင်း (Auditory Hypersensitive)
+Tempo မြန်လွန်းသော သီချင်းများ၊ ဆူညံကျယ်လောင်သော မီဒီယာများ
+စစ်ထုတ်ဖယ်ရှားမည် (Exclude) စိတ်ငြိမ်စေမည့် white noise သို့မဟုတ် soft lofi သီချင်းများသာ ပြသမည်။
+အမြင်အာရုံခံလွယ်ခြင်း (Visual Hypersensitive)
+လှုပ်ရှားမှုမြန်သော ဗီဒီယိုများ၊ အလင်းစူးရှလွန်းသော ဗီဒီယိုများ
+စစ်ထုတ်ဖယ်ရှားမည် (Exclude) အလင်းအမှောင်ညှိထားသော Slow-motion visual သက်သက်သာ ပြသမည်။
+Phase 3: Dynamic Learning Loop (စနစ်မှ အလိုအလျောက် သင်ယူပုံ)
+ကလေးတစ်ဦးချင်းစီနှင့် အကိုက်ညီဆုံးအရာကို စနစ်က အမှတ်ပေးစနစ် (Scoring System) ဖြင့် အောက်ပါအတိုင်း အလိုအလျောက် သင်ယူသွားပါမည်- 1. ကနဦး အမှတ်သတ်မှတ်ခြင်း: မီဒီယာတစ်ခုချင်းစီတွင် ကလေးငယ်အား ‘စိတ်ငြိမ်စေမှု အောင်မြင်သော အကြိမ်ရေ’ နှင့် ‘အလုပ်မဖြစ်သော အကြိမ်ရေ’ ကို စတင်သတ်မှတ်ထားမည်။ 2. ဖြစ်နိုင်ခြေအလိုက် အကြံပြုခြင်း: ကလေး စိတ်လှုပ်ရှားလာပါက အဆိုပါ အောင်မြင်မှု/ကျရှုံးမှု အချိုးအစားအပေါ် မူတည်၍ ကလေးကို အသင့်တော်ဆုံး ဖြစ်စေမည့် မီဒီယာကို algorithm က ရွေးချယ်ပြသပေးမည်။ 3. အောင်မြင်ပါက အမှတ်တိုးခြင်း: ကလေးသည် အဆိုပြုသော မီဒီယာကို သုံးပြီးနောက် စိတ်ငြိမ်သွားပါက (Stress Level ကျသွားပါက) ထိုမီဒီယာ၏ ‘အောင်မြင်သော အကြိမ်ရေ’ ကို ၁ တိုးမည်။ 4. အလုပ်မဖြစ်ပါက အမှတ်တိုးခြင်း: တကယ်လို့ စိတ်မငြိမ်သွားပါက ထိုမီဒီယာ၏ ‘အလုပ်မဖြစ်သော အကြိမ်ရေ’ ကို ၁ တိုးမည်။
+၆။ Recommendation Algorithm (အကြံပြုချက် ရွေးချယ်မှု အယ်လ်ဂိုရီသမ်)
+ကလေးစိတ်လှုပ်ရှားလာချိန်တွင် စနစ်မှ အကောင်းဆုံး Calming Media ကို ရွေးချယ်ပေးသည့် Algorithm ပုံစံ မှာ အောက်ပါအတိုင်း ဖြစ်ပါသည်-
+စတင်ခြင်း (ကလေးစိတ်လှုပ်ရှားလာသည်)   ├── ၁။ ကလေး၏ Profile အချက်အလက်များကို Database မှ ဖတ်ရှုပါ။   ├── ၂။ မီဒီယာစာရင်းမှ ကလေး၏ အာရုံခံစားမှု (Sensory Profile) နှင့် မကိုက်ညီသောအရာများကို ဖယ်ထုတ်ပါ။   ├── ၃။ ကျန်ရှိသော မီဒီယာတစ်ခုချင်းစီအတွက်:   │      - 'အောင်မြင်သော အကြိမ်ရေ' နှင့် 'အလုပ်မဖြစ်သော အကြိမ်ရေ' ကို အချိုးချ၍ ဖြစ်နိုင်ခြေ ရမှတ် (Score) တစ်ခုစီ တွက်ထုတ်ပါ။   ├── ၄။ ရမှတ်အများဆုံး (Highest Score) ရသော မီဒီယာကို ရွေးချယ်ပြီး ကလေးအား ပြသပါ။   └── ၅။ [တုံ့ပြန်မှု စောင့်ကြည့်ခြင်း]          ├── ကလေး၏ စိတ်လှုပ်ရှားမှု လျော့ကျသွားပါက (စိတ်ငြိမ်သွားလျှင်)          │      └── ၎င်းမီဒီယာ၏ 'အောင်မြင်သော အကြိမ်ရေ' ကို ၁ ပေါင်းထည့်ပါ။ (Success Count + 1)          └── ကလေး စိတ်မငြိမ်သွားပါက (သို့မဟုတ် လျစ်လျူရှုပါက)                 └── ၎င်းမီဒီယာ၏ 'အလုပ်မဖြစ်သော အကြိမ်ရေ' ကို ၁ ပေါင်းထည့်ပါ။ (Failure Count + 1)ပြီးဆုံးခြင်း
+၇။ Anticipated Outcomes (ရရှိမည့် ရလဒ်များ)
+Autism ရှိသော ကလေးငယ်တစ်ဦးချင်းစီ၏ သဘာဝအလိုက် အကောင်းမွန်ဆုံး အထောက်အကူပြုပေးနိုင်မည့် Personalized Calming Companion စနစ်တစ်ခု ရရှိမည်။
+နေ့စဉ် အသုံးပြုမှုမှတစ်ဆင့် စနစ်သည် ကလေးတစ်ဦးစီနှင့် အဆင်ပြေဆုံးသော နည်းလမ်းကို တဖြည်းဖြည်း ပိုမိုကျွမ်းကျင်စွာ ရွေးချယ်ပေးနိုင်လာမည်။
+မိဘများနှင့် ဆရာများအနေဖြင့် ကလေး၏ meltdown ဖြစ်ပေါ်မှု သမိုင်းကြောင်းနှင့် အထိရောက်ဆုံးသော ဖြေရှင်းနည်းများကို Analytics dashboard တွင် visual graphs များဖြင့် အလွယ်တကူ ကြည့်ရှုနိုင်မည်။
+၈။ Thesis Chapters Outline (စာတမ်း အခန်းကဏ္ဍများ အကြမ်းဖျဉ်း)
+Chapter 1: Introduction - နိဒါန်း၊ ရည်ရွယ်ချက်နှင့် သုတေသနနယ်ပယ်။
+Chapter 2: Literature Review - Autism Sensory Needs နှင့် Dynamic Recommendation နည်းပညာများ။
+Chapter 3: System Design and Methodology - Database ဒီဇိုင်း၊ Sensory Filtering နှင့် Dynamic Learning System ပုံစံ။
+Chapter 4: Implementation and Evaluation - စနစ်တည်ဆောက်မှု၊ Simulation ရလဒ်များနှင့် အောင်မြင်မှုနှုန်း ဆန်းစစ်ချက်။
+Chapter 5: Conclusion and Future Work - နိဂုံးနှင့် ရှေ့ဆက်လုပ်ဆောင်မည့် လုပ်ငန်းစဉ်များ။

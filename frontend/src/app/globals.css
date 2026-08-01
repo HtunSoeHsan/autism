@@ -1,0 +1,276 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+
+
+  --font-family: 'Outfit', sans-serif;
+  
+  /* Soothing Pastel Palette (Default: calm blue) */
+  --bg-primary: #f0f4f8;
+  --bg-secondary: #ffffff;
+  --text-main: #2c3e50;
+  --text-muted: #7f8c8d;
+  --accent-color: #5dade2;
+  --accent-light: rgba(93, 173, 226, 0.15);
+  --danger-color: #ec7063;
+  --success-color: #58d68d;
+  
+  /* Glassmorphism Styles */
+  --glass-bg: rgba(255, 255, 255, 0.7);
+  --glass-border: rgba(255, 255, 255, 0.4);
+  --glass-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.05);
+
+  /* Interactive Speeds */
+  --transition-speed: 0.3s;
+}
+
+/* Sensory Custom Classes applied dynamically */
+body.sensory-blue {
+  --bg-primary: #eef5fc;
+  --accent-color: #5dade2;
+  --accent-light: rgba(93, 173, 226, 0.15);
+}
+
+body.sensory-green {
+  --bg-primary: #edf7ed;
+  --accent-color: #76d7c4;
+  --accent-light: rgba(118, 215, 196, 0.15);
+}
+
+body.sensory-peach {
+  --bg-primary: #fdf2e9;
+  --accent-color: #f5b041;
+  --accent-light: rgba(245, 176, 65, 0.15);
+}
+
+body.sensory-meltdown {
+  animation: pulse-soothing 4s infinite ease-in-out;
+  --bg-primary: #eaf2f8; /* Soft blue pulse target */
+  --accent-color: #a9cce3;
+}
+
+@keyframes pulse-soothing {
+  0% { background-color: #eaf2f8; }
+  50% { background-color: #ebf5fb; }
+  100% { background-color: #eaf2f8; }
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-family);
+  background-color: var(--bg-primary);
+  color: var(--text-main);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  transition: background-color 0.8s ease, color 0.5s ease;
+  overflow-x: hidden;
+}
+
+.dashboard-container {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  height: 100vh;
+}
+
+/* Left sidebar panel */
+.sidebar {
+  background: var(--glass-bg);
+  backdrop-filter: blur(10px);
+  border-right: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-weight: 800;
+  font-size: 1.5rem;
+  color: var(--accent-color);
+}
+
+.sidebar-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 2rem;
+  list-style: none;
+}
+
+.sidebar-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: all var(--transition-speed);
+  color: var(--text-main);
+  text-decoration: none;
+}
+
+.sidebar-item:hover, .sidebar-item.active {
+  background: var(--accent-light);
+  color: var(--accent-color);
+  transform: translateX(4px);
+}
+
+/* Main workspace area */
+.main-content {
+  padding: 2rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+.card {
+  background: var(--bg-secondary);
+  border-radius: 20px;
+  padding: 1.5rem;
+  border: 1px solid rgba(0, 0, 0, 0.03);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.02);
+  transition: transform var(--transition-speed), box-shadow var(--transition-speed);
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.04);
+}
+
+.btn {
+  padding: 0.75rem 1.5rem;
+  border-radius: 12px;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  transition: all var(--transition-speed);
+  font-family: var(--font-family);
+}
+
+.btn-primary {
+  background: var(--accent-color);
+  color: white;
+}
+
+.btn-primary:hover {
+  filter: brightness(1.05);
+  box-shadow: 0 4px 12px var(--accent-light);
+}
+
+/* Breathing animation for Meltdown De-escalation module */
+.breathing-circle-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+}
+
+.breathing-circle {
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--accent-color) 0%, rgba(93, 173, 226, 0.3) 100%);
+  animation: breathe 8s infinite ease-in-out;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-weight: 800;
+}
+
+@keyframes breathe {
+  0% { transform: scale(0.85); box-shadow: 0 0 0 0 rgba(93, 173, 226, 0.4); }
+  50% { transform: scale(1.15); box-shadow: 0 0 20px 20px rgba(93, 173, 226, 0); }
+  100% { transform: scale(0.85); box-shadow: 0 0 0 0 rgba(93, 173, 226, 0.4); }
+}
+
+/* Canvas styling */
+.canvas-wrapper {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16/9;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+  background: #000;
+}
+
+.canvas-wrapper:fullscreen {
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  max-height: none !important;
+  aspect-ratio: auto !important;
+  border-radius: 0 !important;
+}
+
+.canvas-wrapper:fullscreen .canvas-element,
+.canvas-wrapper:fullscreen .webcam-feed {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.canvas-element {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+}
+
+.webcam-feed {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1); /* Mirror effect */
+  opacity: 0.3; /* Subtle overlay so the children see themselves but doesn't distract from writing */
+  z-index: 1;
+}
+
+/* Companion face styling */
+.companion-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
+
+.companion-avatar {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: #fdf2e9;
+  border: 4px solid var(--accent-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 3rem;
+  animation: float 3s infinite ease-in-out;
+}
+
+@keyframes float {
+  0% { transform: translateY(0px); }
+  50% { transform: translateY(-8px); }
+  100% { transform: translateY(0px); }
+}

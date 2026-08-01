@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+    body {
+        font-family: 'Outfit', 'Segoe UI', 'Pyidaungsu', sans-serif;
+        line-height: 1.6;
+        color: #2c3e50;
+        margin: 40px;
+    }
+    h1 {
+        color: #2980b9;
+        border-bottom: 2px solid #3498db;
+        padding-bottom: 10px;
+        font-size: 24pt;
+        text-align: center;
+    }
+    h2 {
+        color: #2c3e50;
+        margin-top: 35px;
+        border-left: 5px solid #2980b9;
+        padding-left: 12px;
+        font-size: 18pt;
+    }
+    h3 {
+        color: #16a085;
+        font-size: 15pt;
+        margin-top: 25px;
+        border-bottom: 1px solid #1abc9c;
+        padding-bottom: 5px;
+    }
+    p {
+        font-size: 11pt;
+    }
+    ul {
+        margin-bottom: 15px;
+        padding-left: 20px;
+    }
+    li {
+        margin-bottom: 8px;
+    }
+    strong {
+        color: #2c3e50;
+    }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 20px 0;
+        font-size: 11pt;
+    }
+    th, td {
+        border: 1px solid #bdc3c7;
+        padding: 12px;
+        text-align: left;
+        vertical-align: top;
+    }
+    th {
+        background-color: #34495e;
+        color: white;
+    }
+    .report-card {
+        background-color: #fcfcfc;
+        border: 1px solid #d6dbdf;
+        padding: 20px;
+        margin: 15px 0;
+        border-radius: 8px;
+    }
+    .highlight-box {
+        background-color: #eaf2f8;
+        border-left: 5px solid #2980b9;
+        padding: 15px;
+        margin: 15px 0;
+        border-radius: 4px;
+    }
+</style>
+</head>
+<body>
+
+<h1>Autism Support Companion: Parent & Teacher Caregiver Portal Report System</h1>
+<p style="text-align: center; font-style: italic;">မိဘနှင့် ဆရာများ သိရှိနိုင်မည့် ကလေးငယ်၏ ပြုမူလှုပ်ရှားမှု အစီရင်ခံစာ (Report) နှင့် ၎င်းအပေါ်အခြေခံ၍ ဖွံ့ဖြိုးမှုတိုးတက်စေရန် အကြံပြုချက်များ</p>
+
+<hr>
+
+<h2>၁။ မိဘပေါ်တယ်၏ ကလေးအစီရင်ခံစာ (Child's Interaction Report)</h2>
+<p>စနစ်သည် ကလေးငယ်၏ နေ့စဉ်အသံ၊ စကားပြောနှင့် လက်ဟန်ခြေဟန် လှုပ်ရှားမှုဒေတာများကို အောက်ပါအတိုင်း မိဘများ အလွယ်တကူ သိရှိနိုင်စေရန် ပေါ်တယ်တွင် ဖော်ပြပေးမည်ဖြစ်သည်-</p>
+
+<div class="report-card">
+    <h3>📊 ကလေးငယ် ဘာဖြစ်နေသလဲ? (Child's Emotional State & Stress Index)</h3>
+    <p>ကလေးငယ်၏ အသံလေသံ (Pitch/Intensity) နှင့် လက်ဟန်တုန်ခါမှုနှုန်းတို့ကို ဆန်းစစ်ပြီး လက်ရှိ စိတ်အခြေအနေကို သမိုင်းကြောင်းပြဇယား (Trends Graph) ဖြင့် မိဘအား ပြသပေးပါသည်-</p>
+    <ul>
+        <li><strong>လက်ရှိစိတ်ခံစားမှု</strong>: 😊 ပျော်ရွှင်နေသည် (Happy)၊ 😢 ဝမ်းနည်းနေသည် (Sad) သို့မဟုတ် 😠 ဒေါသထွက်နေသည် (Angry)။</li>
+        <li><strong>စိတ်ဖိစီးမှုအညွှန်းကိန်း (Anxiety Score)</strong>: စိုးရိမ်ပူပန်မှုအဆင့်ကို ၀% မှ ၁၀၀% အထိ Normalized scale ဖြင့် ပြသပေးခြင်း။</li>
+        <li><strong>Meltdown Alerts (စိတ်လှုပ်ရှားမှု သတိပေးချက်)</strong>: စိတ်ဖိစီးမှု ၇၅% ကျော်လွန်ပါက မိဘဖုန်းဆီသို့ ချက်ချင်း အရေးပေါ်အချက်ပေးစနစ် (Push/Crisis Notification) ရောက်ရှိခြင်း။</li>
+    </ul>
+</div>
+
+<div class="report-card">
+    <h3>🗣️ ကလေးငယ် ဘာတွေမေး/ပြောနေလဲ? (Child's Speech & Dialogue Logs)</h3>
+    <p>ကလေးငယ်က companion avatar နှင့် စကားပြောခဲ့သော မြန်မာဘာသာစကားအပြန်အလှန်ပြောဆိုမှုများကို စာသားအဖြစ် ပြသပေးခြင်းဖြစ်သည်-</p>
+    <table>
+        <tr>
+            <th>အချိန် (Time)</th>
+            <th>ကလေးပြောဆိုချက် (Speech Input Transcription)</th>
+            <th>AI Companion ၏ ပြန်လည်နှစ်သိမ့်မှု (Companion Reply)</th>
+        </tr>
+        <tr>
+            <td>09:15 AM</td>
+            <td>"မင်းနာမည်ဘယ်သူလဲ" (Who are you?)</td>
+            <td>"ငါ့နာမည်က Companion လို့ ခေါ်ပါတယ်သူငယ်ချင်း။ မင်းရဲ့ မိတ်ဆွေကောင်းတစ်ယောက်ပေါ့။"</td>
+        </tr>
+        <tr>
+            <td>10:30 AM</td>
+            <td>"ကြောက်တယ်" (I'm scared)</td>
+            <td>"မကြောက်နဲ့နော် သူငယ်ချင်း။ ငါ မင်းကို စောင့်ရှောက်ပေးပါ့မယ်။ အသက်ရှူလေ့ကျင့်ခန်း အတူတူလုပ်ကြရအောင်။"</td>
+        </tr>
+    </table>
+</div>
+
+<div class="report-card">
+    <h3>🎨 ကလေးငယ် ဘာတွေကစား/ဆွဲနေလဲ? (Child's Activity & Drawing Logs)</h3>
+    <p>ကလေးငယ်၏ Canvas ပေါ်တွင် စာရေးလေ့ကျင့်မှုနှင့် routine ပြီးမြောက်မှုများကို ဆန်းစစ်ပြသပေးပါသည်-</p>
+    <ul>
+        <li><strong>လက်ဟန်ခြေဟန် ရေးဆွဲမှု (Canvas Drawing)</strong>: ကလေး ရေးဆွဲလိုက်သော စာလုံး (ဥပမာ- မြန်မာအက္ခရာ "က" သို့မဟုတ် စက်ဝိုင်းပုံစံများ) ကို Vision AI က ဖတ်ရှုပြီးနောက် ပုံရိပ်နှင့်တကွ ဖော်ပြပေးခြင်း။</li>
+        <li><strong>ကစားသည့် လှုပ်ရှားမှုများ</strong>: ကာယလေ့ကျင့်ခန်း လုပ်ဆောင်မှုနှုန်း၊ ပူဖောင်းဖောက်ဂိမ်း ဆော့ကစားသည့် ကြာချိန်။</li>
+        <li><strong>ပြီးမြောက်ခဲ့သော နေ့စဉ်တာဝန်များ</strong>: နေ့စဉ် Routine Tasks ပြီးစီးမှု ရာခိုင်နှုန်း (ဥပမာ- သွားတိုက်ခြင်း ပြီးမြောက်မှု ၁၀၀%)။</li>
+    </ul>
+</div>
+
+<hr>
+
+<h2>၂။ မိဘများအတွက် အပြုအမူဖွံ့ဖြိုးရေး အကြံပြုချက်များ (Intervention Recommendations)</h2>
+<p>ကလေး၏ အစီရင်ခံစာဒေတာများအပေါ် အခြေခံ၍ ၎င်းတို့၏ စိတ်ပိုင်းဆိုင်ရာနှင့် သင်ယူမှုပိုင်း ပိုမိုကောင်းမွန်လာစေရန် မိဘ/ဆရာများအတွက် အောက်ပါအကြံပြုချက်များ (Actionable Advice) ကို စနစ်က ပေးပို့ပါသည်-</p>
+
+<div class="highlight-box">
+    <h3>💡 ကလေးငယ် ပိုမိုကောင်းမွန်လာစေရန် မည်သို့ပြုလုပ်ပေးရမည်နည်း?</h3>
+    
+    <h4>၁။ Routine စာရေးချိန်တွင် စိုးရိမ်ပူပန်မှု မြင့်မားနေပါက:</h4>
+    <ul>
+        <li><strong>စနစ်၏ ဆန်းစစ်ချက်</strong>: ကလေးသည် မနက် ၁၀ နာရီ ဝန်းကျင် စာရေးသည့် (Study Task) ချိန်များတွင် စိုးရိမ်ပူပန်မှုအညွှန်း ၆၀% ထက်ကျော်လွန်လေ့ရှိကြောင်း တွေ့ရှိရသည်။</li>
+        <li><strong>မိဘလုပ်ဆောင်ရန်</strong>: စာရေးချိန်ကို တစ်ကြိမ်လျှင် ၅ မိနစ်စီသာ ကန့်သတ်ပေးပါ။ ကြားထဲတွင် အဝါရောင် ရွှံ့စေးဆော့ကစားခြင်း သို့မဟုတ် sensory play ၅ မိနစ် ကြိုတင်ထည့်သွင်းပေးပါ။</li>
+    </ul>
+
+    <h4>၂။ ဝမ်းနည်းခြင်း/ကြောက်ရွံ့ခြင်း ဖြစ်ပေါ်နေချိန်တွင်:</h4>
+    <ul>
+        <li><strong>စနစ်၏ ဆန်းစစ်ချက်</strong>: ကလေးက "ကြောက်တယ်" ဟူသောအသံ ထွက်ပေါ်လာပြီး စိုးရိမ်စိတ်မြင့်မားနေသည်။</li>
+        <li><strong>မိဘလုပ်ဆောင်ရန်</strong>: ကလေးအား လုံခြုံသော စောင်ထူထူ (Weighted blanket) ဖြင့် ပွေ့ဖက်ပေးပါ။ ညင်သာပြီး အသံတိုးတိုးဖြင့် စကားပြောပေးပါ။ companion တွင် play calming waves music ကို စတင်ဖွင့်လှစ်ပေးလိုက်ပါ။</li>
+    </ul>
+
+    <h4>၃။ ပတ်ဝန်းကျင် ဆူညံသံကြောင့် meltdown ဖြစ်နိုင်ခြေ ရှိပါက:</h4>
+    <ul>
+        <li><strong>စနစ်၏ ဆန်းစစ်ချက်</strong>: ကလေးရှိရာ အခန်းတွင် ဆူညံသံ 75dB ရှိနေပြီး ကလေး၏ လက်ဟန်တုန်ခါမှု မြင့်တက်လာသည်။</li>
+        <li><strong>မိဘလုပ်ဆောင်ရန်</strong>: ဆူညံသံဖြစ်ပေါ်စေသော အရာများကို ချက်ချင်းပိတ်ပါ။ ကလေးအား ဆူညံသံဖျောက်နားကြပ် (Headphones) တပ်ဆင်ပေးပါ သို့မဟုတ် ငြိမ်သက်သော အခန်းသို့ ချက်ချင်းရွှေ့ပြောင်းပေးပါ။</li>
+    </ul>
+    
+    <h4>၄။ သင်ယူမှုတိုးတက်စေရန် positive reinforcement အသုံးပြုခြင်း:</h4>
+    <ul>
+        <li><strong>စနစ်၏ ဆန်းစစ်ချက်</strong>: ကလေးသည် ယနေ့ "က" အက္ခရာကို အောင်မြင်စွာ ရေးဆွဲနိုင်ခဲ့ပြီး ပျော်ရွှင်နေသည်။</li>
+        <li><strong>မိဘလုပ်ဆောင်ရန်</strong>: ကလေးကို ချက်ချင်းချီးမွမ်းစကားပြောပြီး ကလေးဝါသနာပါသော ဒိုင်နိုဆောပုံများပါသည့် စာလုံးကတ်ပြားများကို အသုံးပြုကာ အခေါ်အဝေါ်အသစ်များ ဆက်လက်သင်ကြားပေးပါ။</li>
+    </ul>
+</div>
+
+</body>
+</html>
