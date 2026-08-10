@@ -23,10 +23,12 @@ model Child {
   name               String
   age                Int
   sensoryPreferences Json
+  selectedAvatarId   String?
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
   activityLogs       ActivityLog[]
   parent             User          @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  selectedAvatar     Avatar?       @relation(fields: [selectedAvatarId], references: [id], onDelete: SetNull)
   emotionLogs        EmotionLog[]
   routines           Routine[]
   mediaFeedbacks     MediaFeedback[]
@@ -118,6 +120,30 @@ model RoutineHistory {
   taskId      String
   completedAt DateTime    @default(now())
   task        RoutineTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+}
+
+model Avatar {
+  id           String   @id @default(uuid())
+  name         String
+  thumbnailUrl String?
+  modelUrl     String
+  rigType      String   @default("mixamo")
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  children     Child[]
+}
+
+model Animation {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  emotion   String   @default("Neutral")
+  intensity String   @default("Medium")
+  isDefault Boolean  @default(false)
+  tags      String[] @default([])
+  glbUrl    String
+  rigType   String   @default("mixamo")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.

@@ -122,108 +122,101 @@ export default function ChildDashboardPage() {
     }
   }, [activeNav]);
 
-  // 100% Offline Local MediaPipe Hands Setup with Smart Pen-Up / Pen-Down Gestures
+  // 100% Offline Local MediaPipe Hands Setup via @mediapipe/tasks-vision
   useEffect(() => {
     let stream: MediaStream | null = null;
     let frameId: number | null = null;
-    let handsInstance: any = null;
+    let landmarkerInstance: any = null;
+    let isCancelled = false;
 
     if (activeNav === "drawing") {
       const initMediaPipeAirDrawing = async () => {
-        // Load local /mediapipe/hands/hands.js script if not present
-        if (!(window as any).Hands) {
-          await new Promise<void>((resolve) => {
-            const script = document.createElement("script");
-            script.src = "/mediapipe/hands/hands.js";
-            script.onload = () => resolve();
-            document.body.appendChild(script);
-          });
-        }
-
         try {
+          const { HandLandmarker, FilesetResolver } = await import("@mediapipe/tasks-vision");
+
           stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 } });
           if (videoRef.current) {
             videoRef.current.srcObject = stream;
             setWebcamActive(true);
           }
 
-          if ((window as any).Hands) {
-            handsInstance = new (window as any).Hands({
-              locateFile: (file: string) => `/mediapipe/hands/${file}`,
-            });
+          const vision = await FilesetResolver.forVisionTasks("/mediapipe/tasks-vision/wasm");
+          if (isCancelled) return;
 
-            handsInstance.setOptions({
-              maxNumHands: 1,
-              modelComplexity: 1,
-              minDetectionConfidence: 0.5,
-              minTrackingConfidence: 0.5,
-            });
+          landmarkerInstance = await HandLandmarker.createFromOptions(vision, {
+            baseOptions: {
+              modelAssetPath: "/mediapipe/tasks-vision/hand_landmarker.task",
+              delegate: "GPU",
+            },
+            runningMode: "VIDEO",
+            numHands: 1,
+            minHandDetectionConfidence: 0.5,
+            minTrackingConfidence: 0.5,
+          });
 
-            handsInstance.onResults((results: any) => {
-              if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
-                const landmarks = results.multiHandLandmarks[0];
-                const indexTip = landmarks[8];   // Index Tip
-                const indexPip = landmarks[6];   // Index PIP
-                const middleTip = landmarks[12]; // Middle Tip
-                const middlePip = landmarks[10]; // Middle PIP
-                const thumbTip = landmarks[4];   // Thumb Tip
+          if (isCancelled) return;
 
-                const canvas = canvasRef.current;
-                if (!canvas) return;
+          const processVideoFrame = () => {
+            if (videoRef.current && videoRef.current.readyState >= 2 && landmarkerInstance) {
+              try {
+                const startTimeMs = performance.now();
+                const results = landmarkerInstance.detectForVideo(videoRef.current, startTimeMs);
 
-                // Mirrored X coordinates
-                const x = (1 - indexTip.x) * canvas.width;
-                const y = indexTip.y * canvas.height;
+                if (results.landmarks && results.landmarks.length > 0) {
+                  const landmarks = results.landmarks[0];
+                  const indexTip = landmarks[8];   // Index Tip
+                  const indexPip = landmarks[6];   // Index PIP
+                  const middleTip = landmarks[12]; // Middle Tip
+                  const middlePip = landmarks[10]; // Middle PIP
+                  const thumbTip = landmarks[4];   // Thumb Tip
 
-                // SMART PEN GESTURE DETECTION:
-                // 1) Pointing Index Finger alone (Index Extended & Middle Curled) OR
-                // 2) Index & Thumb Pinch (distance < 0.08)
-                const isIndexExtended = indexTip.y < indexPip.y;
-                const isMiddleCurled = middleTip.y > middlePip.y;
-                const pinchDist = Math.hypot(indexTip.x - thumbTip.x, indexTip.y - thumbTip.y);
+                  const canvas = canvasRef.current;
+                  if (!canvas) return;
 
-                const isPenDown = (isIndexExtended && isMiddleCurled) || pinchDist < 0.08;
+                  // Mirrored X coordinates
+                  const x = (1 - indexTip.x) * canvas.width;
+                  const y = indexTip.y * canvas.height;
 
-                setFingerPos({ x, y, isPenDown });
+                  // SMART PEN GESTURE DETECTION:
+                  const isIndexExtended = indexTip.y < indexPip.y;
+                  const isMiddleCurled = middleTip.y > middlePip.y;
+                  const pinchDist = Math.hypot(indexTip.x - thumbTip.x, indexTip.y - thumbTip.y);
 
-                const ctx = canvas.getContext("2d");
-                if (ctx) {
-                  if (isPenDown) {
-                    if (prevPointRef.current) {
-                      ctx.strokeStyle = penColor;
-                      ctx.lineWidth = 8;
-                      ctx.lineCap = "round";
-                      ctx.lineJoin = "round";
-                      ctx.beginPath();
-                      ctx.moveTo(prevPointRef.current.x, prevPointRef.current.y);
-                      ctx.lineTo(x, y);
-                      ctx.stroke();
+                  const isPenDown = (isIndexExtended && isMiddleCurled) || pinchDist < 0.08;
+
+                  setFingerPos({ x, y, isPenDown });
+
+                  const ctx = canvas.getContext("2d");
+                  if (ctx) {
+                    if (isPenDown) {
+                      if (prevPointRef.current) {
+                        ctx.strokeStyle = penColor;
+                        ctx.lineWidth = 8;
+                        ctx.lineCap = "round";
+                        ctx.lineJoin = "round";
+                        ctx.beginPath();
+                        ctx.moveTo(prevPointRef.current.x, prevPointRef.current.y);
+                        ctx.lineTo(x, y);
+                        ctx.stroke();
+                      }
+                      prevPointRef.current = { x, y };
+                    } else {
+                      // PEN UP: Lift pen, pause drawing, move cursor freely!
+                      prevPointRef.current = null;
                     }
-                    prevPointRef.current = { x, y };
-                  } else {
-                    // PEN UP: Lift pen, pause drawing, move cursor freely!
-                    prevPointRef.current = null;
                   }
+                } else {
+                  setFingerPos(null);
+                  prevPointRef.current = null;
                 }
-              } else {
-                setFingerPos(null);
-                prevPointRef.current = null;
+              } catch (e) {
+                // ignore frame drop
               }
-            });
+            }
+            frameId = requestAnimationFrame(processVideoFrame);
+          };
 
-            const processVideoFrame = async () => {
-              if (videoRef.current && videoRef.current.readyState >= 2 && handsInstance) {
-                try {
-                  await handsInstance.send({ image: videoRef.current });
-                } catch (e) {
-                  // ignore frame drop
-                }
-              }
-              frameId = requestAnimationFrame(processVideoFrame);
-            };
-
-            processVideoFrame();
-          }
+          processVideoFrame();
         } catch (err) {
           console.warn("Local MediaPipe Air Tracking initialization error:", err);
           setWebcamActive(false);
@@ -236,12 +229,13 @@ export default function ChildDashboardPage() {
     }
 
     return () => {
+      isCancelled = true;
       if (frameId) cancelAnimationFrame(frameId);
       if (stream) {
         stream.getTracks().forEach((track) => track.stop());
       }
-      if (handsInstance) {
-        try { handsInstance.close(); } catch (e) {}
+      if (landmarkerInstance) {
+        try { landmarkerInstance.close(); } catch (e) {}
       }
     };
   }, [activeNav, penColor]);

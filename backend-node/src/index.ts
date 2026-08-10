@@ -5,6 +5,9 @@ import cors from "cors";
 import dotenv from "dotenv";
 import { PrismaClient } from "@prisma/client";
 import crypto from "crypto";
+import multer from "multer";
+import path from "path";
+import fs from "fs";
 
 dotenv.config();
 
@@ -60,6 +63,28 @@ const PORT = process.env.PORT || 4001;
 app.use(cors());
 app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ limit: "50mb", extended: true }));
+
+// Static file serving for GLB assets
+const UPLOADS_DIR = path.join(process.cwd(), "uploads");
+app.use("/assets", express.static(UPLOADS_DIR));
+
+// Multer storage config
+const avatarStorage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, path.join(UPLOADS_DIR, "avatars")),
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname);
+    cb(null, `${Date.now()}${ext}`);
+  }
+});
+const animationStorage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, path.join(UPLOADS_DIR, "animations")),
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname) || ".glb";
+    cb(null, `anim_${Date.now()}${ext}`);
+  }
+});
+const uploadAvatar = multer({ storage: avatarStorage });
+const uploadAnimation = multer({ storage: animationStorage });
 
 // REST APIs
 app.get("/api/health", (req, res) => {
@@ -166,7 +191,7 @@ app.post("/api/analyze-speech", async (req, res) => {
 
   try {
     // 1. Forward request to FastAPI AI service
-    const aiResponse = await fetch("http://localhost:8001/analyze-audio-emotion", {
+    const aiResponse = await fetch("http://localhost:8002/analyze-audio-emotion", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ 
@@ -181,6 +206,7 @@ app.post("/api/analyze-speech", async (req, res) => {
     }
 
     const aiResult = (await aiResponse.json()) as {
+      transcription?: string;
       emotion: string;
       anxiety_level: number;
       pitch_hz: number;
@@ -197,7 +223,8 @@ app.post("/api/analyze-speech", async (req, res) => {
         pitchToneRef: {
           pitch: aiResult.pitch_hz,
           intensity: aiResult.intensity_db,
-          explanation: aiResult.explanation
+          explanation: aiResult.explanation,
+          transcription: aiResult.transcription || ""
         }
       }
     });
@@ -232,7 +259,7 @@ app.post("/api/analyze-drawing", async (req, res) => {
   }
 
   try {
-    const aiResponse = await fetch("http://localhost:8001/api/analyze-drawing", {
+    const aiResponse = await fetch("http://localhost:8002/api/analyze-drawing", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ image_base64: imageBase64 })
@@ -704,9 +731,319 @@ io.on("connection", (socket) => {
     }
   });
 
+  // Listener for direct Gemini Native Audio streaming from child's browser mic
+  socket.on("live_audio_stream", async (data: { childId: string; audioBase64: string }) => {
+    try {
+      const aiResponse = await fetch("http://localhost:8002/analyze-audio-emotion", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ audio_base64: data.audioBase64, transcription: "" })
+      });
+      if (aiResponse.ok) {
+        const aiResult = (await aiResponse.json()) as {
+          transcription?: string;
+          emotion: string;
+          anxiety_level: number;
+          pitch_hz: number;
+          intensity_db: number;
+          explanation: string;
+        };
+        socket.emit("voice_response", aiResult);
+        io.to(data.childId).emit("caregiver_dashboard_update", {
+          childId: data.childId,
+          emotionType: aiResult.emotion,
+          anxietyLevel: aiResult.anxiety_level,
+          timestamp: new Date()
+        });
+      }
+    } catch (err: any) {
+      console.error("Live audio stream socket error:", err.message);
+    }
+  });
+
   socket.on("disconnect", () => {
     console.log(`User disconnected: ${socket.id}`);
   });
+});
+
+// ============================================================
+// ADMIN: AVATAR MANAGEMENT
+// ============================================================
+
+// Upload a new avatar GLB (+ optional thumbnail)
+app.post("/api/admin/avatars", uploadAvatar.fields([
+  { name: "model", maxCount: 1 },
+  { name: "thumbnail", maxCount: 1 }
+]), async (req, res) => {
+  try {
+    const files = req.files as Record<string, Express.Multer.File[]>;
+    if (!files.model?.[0]) {
+      res.status(400).json({ error: "model GLB file is required" });
+      return;
+    }
+    const modelFile = files.model[0];
+    const thumbFile = files.thumbnail?.[0];
+    const { name, rigType } = req.body;
+
+    const avatar = await prisma.avatar.create({
+      data: {
+        name: name || modelFile.originalname,
+        modelUrl: `/assets/avatars/${modelFile.filename}`,
+        thumbnailUrl: thumbFile ? `/assets/avatars/${thumbFile.filename}` : null,
+        rigType: rigType || "mixamo",
+      }
+    });
+    res.json({ success: true, avatar });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// List all avatars
+app.get("/api/admin/avatars", async (req, res) => {
+  try {
+    const avatars = await prisma.avatar.findMany({
+      orderBy: { createdAt: "desc" }
+    });
+    res.json(avatars);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Delete an avatar
+app.delete("/api/admin/avatars/:id", async (req, res) => {
+  try {
+    const avatar = await prisma.avatar.findUnique({ where: { id: req.params.id } });
+    if (!avatar) { res.status(404).json({ error: "Avatar not found" }); return; }
+
+    // Delete physical files
+    const modelPath = path.join(UPLOADS_DIR, avatar.modelUrl.replace("/assets/", ""));
+    if (fs.existsSync(modelPath)) fs.unlinkSync(modelPath);
+    if (avatar.thumbnailUrl) {
+      const thumbPath = path.join(UPLOADS_DIR, avatar.thumbnailUrl.replace("/assets/", ""));
+      if (fs.existsSync(thumbPath)) fs.unlinkSync(thumbPath);
+    }
+
+    await prisma.avatar.delete({ where: { id: req.params.id } });
+    res.json({ success: true });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Toggle avatar active/inactive
+app.patch("/api/admin/avatars/:id/toggle", async (req, res) => {
+  try {
+    const avatar = await prisma.avatar.findUnique({ where: { id: req.params.id } });
+    if (!avatar) { res.status(404).json({ error: "Not found" }); return; }
+    const updated = await prisma.avatar.update({
+      where: { id: req.params.id },
+      data: { isActive: !avatar.isActive }
+    });
+    res.json(updated);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ============================================================
+// ADMIN: ANIMATION MANAGEMENT
+// ============================================================
+
+// Upload a new animation GLB
+app.post("/api/admin/animations", uploadAnimation.single("glb"), async (req, res) => {
+  try {
+    if (!req.file) { res.status(400).json({ error: "GLB file is required" }); return; }
+    const { name, emotion, rigType, intensity, isDefault, tags } = req.body;
+    if (!name || !emotion) { res.status(400).json({ error: "name and emotion are required" }); return; }
+
+    const parsedTags = Array.isArray(tags) 
+      ? tags 
+      : (typeof tags === "string" ? tags.split(",").map(t => t.trim()).filter(Boolean) : []);
+    const parsedIsDefault = isDefault === true || isDefault === "true";
+    const parsedIntensity = intensity || "Medium";
+
+    if (parsedIsDefault) {
+      await prisma.animation.updateMany({
+        where: { emotion },
+        data: { isDefault: false }
+      });
+    }
+
+    const animation = await prisma.animation.upsert({
+      where: { name },
+      update: {
+        emotion,
+        intensity: parsedIntensity,
+        isDefault: parsedIsDefault,
+        tags: parsedTags,
+        glbUrl: `/assets/animations/${req.file.filename}`,
+        rigType: rigType || "mixamo",
+        isActive: true
+      },
+      create: {
+        name,
+        emotion,
+        intensity: parsedIntensity,
+        isDefault: parsedIsDefault,
+        tags: parsedTags,
+        glbUrl: `/assets/animations/${req.file.filename}`,
+        rigType: rigType || "mixamo",
+      }
+    });
+    res.json({ success: true, animation });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// List all animations
+app.get("/api/admin/animations", async (req, res) => {
+  try {
+    const animations = await prisma.animation.findMany({
+      orderBy: { createdAt: "desc" }
+    });
+    res.json(animations);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Update animation details (name, emotion, intensity, isDefault, tags)
+app.patch("/api/admin/animations/:id", async (req, res) => {
+  try {
+    const { name, emotion, intensity, isDefault, tags } = req.body;
+    const anim = await prisma.animation.findUnique({ where: { id: req.params.id } });
+    if (!anim) { res.status(404).json({ error: "Animation not found" }); return; }
+
+    const targetEmotion = emotion || anim.emotion;
+    const parsedIsDefault = isDefault !== undefined ? (isDefault === true || isDefault === "true") : undefined;
+
+    if (parsedIsDefault) {
+      await prisma.animation.updateMany({
+        where: { emotion: targetEmotion },
+        data: { isDefault: false }
+      });
+    }
+
+    const parsedTags = tags !== undefined
+      ? (Array.isArray(tags) ? tags : (typeof tags === "string" ? tags.split(",").map((t: string) => t.trim()).filter(Boolean) : []))
+      : undefined;
+
+    const updated = await prisma.animation.update({
+      where: { id: req.params.id },
+      data: {
+        ...(name ? { name: name.trim().replace(/\s+/g, "_").toLowerCase() } : {}),
+        ...(emotion ? { emotion } : {}),
+        ...(intensity ? { intensity } : {}),
+        ...(parsedIsDefault !== undefined ? { isDefault: parsedIsDefault } : {}),
+        ...(parsedTags !== undefined ? { tags: parsedTags } : {})
+      }
+    });
+    res.json({ success: true, animation: updated });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Delete an animation
+app.delete("/api/admin/animations/:id", async (req, res) => {
+  try {
+    const anim = await prisma.animation.findUnique({ where: { id: req.params.id } });
+    if (!anim) { res.status(404).json({ error: "Animation not found" }); return; }
+
+    const filePath = path.join(UPLOADS_DIR, anim.glbUrl.replace("/assets/", ""));
+    if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+
+    await prisma.animation.delete({ where: { id: req.params.id } });
+    res.json({ success: true });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ============================================================
+// ADMIN: AI MODEL CONFIGURATION PROXY
+// ============================================================
+app.get("/api/admin/model-config", async (req, res) => {
+  try {
+    const aiRes = await fetch("http://localhost:8002/api/admin/model-config");
+    const data = await aiRes.json();
+    res.json(data);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message || "FastAPI connection failed" });
+  }
+});
+
+app.post("/api/admin/model-config", async (req, res) => {
+  try {
+    const aiRes = await fetch("http://localhost:8002/api/admin/model-config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(req.body)
+    });
+    const data = await aiRes.json();
+    res.json(data);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message || "FastAPI connection failed" });
+  }
+});
+
+// Get active avatars for child selection screen
+app.get("/api/avatars", async (req, res) => {
+  try {
+    const avatars = await prisma.avatar.findMany({
+      where: { isActive: true },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, name: true, thumbnailUrl: true, modelUrl: true, rigType: true }
+    });
+    res.json(avatars);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Child selects their avatar
+app.patch("/api/children/:id/avatar", async (req, res) => {
+  try {
+    const { avatarId } = req.body;
+    const child = await prisma.child.update({
+      where: { id: req.params.id },
+      data: { selectedAvatarId: avatarId },
+      include: { selectedAvatar: true }
+    });
+    res.json({ success: true, child });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Get child's selected avatar
+app.get("/api/children/:id/avatar", async (req, res) => {
+  try {
+    const child = await prisma.child.findUnique({
+      where: { id: req.params.id },
+      include: { selectedAvatar: true }
+    });
+    if (!child) { res.status(404).json({ error: "Child not found" }); return; }
+    res.json({ avatar: child.selectedAvatar });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Get animations list (for frontend to know available animations)
+app.get("/api/animations", async (req, res) => {
+  try {
+    const animations = await prisma.animation.findMany({
+      where: { isActive: true },
+      select: { id: true, name: true, emotion: true, intensity: true, isDefault: true, tags: true, glbUrl: true }
+    });
+    res.json(animations);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 server.listen(PORT, () => {

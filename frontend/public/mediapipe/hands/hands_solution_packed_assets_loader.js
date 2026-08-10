@@ -47,9 +47,9 @@ var REMOTE_PACKAGE_SIZE = metadata['remote_package_size'];
           var size = packageSize;
           if (event.total) size = event.total;
           if (event.loaded) {
-            if (!xhr.addedTotal) {
+            if (!Module.dataFileDownloads) Module.dataFileDownloads = {};
+            if (!xhr.addedTotal || !Module.dataFileDownloads[url]) {
               xhr.addedTotal = true;
-              if (!Module.dataFileDownloads) Module.dataFileDownloads = {};
               Module.dataFileDownloads[url] = {
                 loaded: event.loaded,
                 total: size
@@ -133,17 +133,30 @@ Module['FS_createPath']("/third_party/mediapipe/modules", "palm_detection", true
         },
         finish: function(byteArray) {
           var that = this;
-          
-          Module['FS_createPreloadedFile'](this.name, null, byteArray, true, true, function() {
-            Module['removeRunDependency']('fp ' + that.name);
-          }, function() {
-            if (that.audio) {
-              Module['removeRunDependency']('fp ' + that.name); // workaround for chromium bug 124926 (still no audio with this, but at least we don't hang)
+          var attemptFileCreate = function() {
+            if (typeof Module !== 'undefined' && Module['FS_createPreloadedFile'] && Module['HEAPU8']) {
+              try {
+                Module['FS_createPreloadedFile'](that.name, null, byteArray, true, true, function() {
+                  if (typeof Module['removeRunDependency'] === 'function') {
+                    try { Module['removeRunDependency']('fp ' + that.name); } catch (e) {}
+                  }
+                }, function() {
+                  if (that.audio) {
+                    if (typeof Module['removeRunDependency'] === 'function') {
+                      try { Module['removeRunDependency']('fp ' + that.name); } catch (e) {}
+                    }
+                  } else {
+                    if (typeof err === 'function') err('Preloading file ' + that.name + ' failed');
+                  }
+                }, false, true);
+              } catch (e) {
+                setTimeout(attemptFileCreate, 50);
+              }
             } else {
-              err('Preloading file ' + that.name + ' failed');
+              setTimeout(attemptFileCreate, 50);
             }
-          }, false, true); // canOwn this data in the filesystem, it is a slide into the heap that will never change
-
+          };
+          attemptFileCreate();
           this.requests[this.name] = null;
         }
       };
@@ -163,8 +176,12 @@ Module['FS_createPath']("/third_party/mediapipe/modules", "palm_detection", true
           var files = metadata['files'];
           for (var i = 0; i < files.length; ++i) {
             DataRequest.prototype.requests[files[i].filename].onload();
-          }          Module['removeRunDependency']('datafile_blaze-out/k8-opt/genfiles/third_party/mediapipe/web/solutions/hands/hands_solution_packed_assets.data');
-
+          }
+          try {
+            if (typeof Module !== 'undefined' && typeof Module['removeRunDependency'] === 'function') {
+              Module['removeRunDependency']('datafile_blaze-out/k8-opt/genfiles/third_party/mediapipe/web/solutions/hands/hands_solution_packed_assets.data');
+            }
+          } catch (e) {}
       };
       Module['addRunDependency']('datafile_blaze-out/k8-opt/genfiles/third_party/mediapipe/web/solutions/hands/hands_solution_packed_assets.data');
 
