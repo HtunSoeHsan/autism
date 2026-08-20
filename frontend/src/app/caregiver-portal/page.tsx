@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { 
   Users, AlertTriangle, Activity, Volume2, ShieldAlert, 
   BarChart3, FileText, Heart, Plus, Sparkles, Filter, CheckCircle2, XCircle,
-  Image as ImageIcon, Mic, Check, X
+  Image as ImageIcon, Mic, Check, X, LogOut, User, Brain, Stethoscope,
+  PhoneCall, Pill, Shield, BookOpen, Smile, MessageSquare, Edit, Edit3
 } from "lucide-react";
 
 interface ChildProfile {
@@ -12,11 +14,26 @@ interface ChildProfile {
   name: string;
   age: number;
   color: string;
-  anxietyIndex: number; // 0.0 to 1.0
+  anxietyIndex: number;
   emotion: string;
   hasActiveAlert: boolean;
   alertMessage?: string;
   sensitivity: "High" | "Medium" | "Low";
+  // Extended profile
+  autismLevel?: number | null;
+  communicationLevel?: string | null;
+  triggers?: string[];
+  calmingStrategies?: string[];
+  likes?: string[];
+  dislikes?: string[];
+  medications?: string[];
+  allergies?: string[];
+  therapyTypes?: string[];
+  emergencyContact?: { name: string; phone: string; relation: string } | null;
+  notes?: string | null;
+  allowedGames?: string[];
+  dailyTimeLimit?: number | null;
+  bedtimeLock?: boolean;
 }
 
 interface MediaItem {
@@ -34,99 +51,17 @@ interface MediaItem {
   isEnabled: boolean;
 }
 
-const INITIAL_CHILDREN: ChildProfile[] = [
-  {
-    id: "c1",
-    name: "Hnin",
-    age: 6,
-    color: "bg-rose-500/20 text-rose-300 border-rose-500/40",
-    anxietyIndex: 0.82,
-    emotion: "Angry / Anxious",
-    hasActiveAlert: true,
-    alertMessage: "Meltdown Alert: High distress for 5+ mins during study routine",
-    sensitivity: "High"
-  },
-  {
-    id: "c2",
-    name: "Kaung",
-    age: 8,
-    color: "bg-blue-500/20 text-blue-300 border-blue-500/40",
-    anxietyIndex: 0.25,
-    emotion: "Happy",
-    hasActiveAlert: false,
-    sensitivity: "Medium"
-  },
-  {
-    id: "c3",
-    name: "Su Su",
-    age: 5,
-    color: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
-    anxietyIndex: 0.40,
-    emotion: "Neutral",
-    hasActiveAlert: false,
-    sensitivity: "Low"
-  }
-];
-
-const INITIAL_MEDIA: MediaItem[] = [
-  {
-    id: "m1",
-    title: "Breathing Bubble",
-    modality: "breathing",
-    sensoryTag: "တိတ်ဆိတ်",
-    isPersonalized: false,
-    assignedChildId: null,
-    assignedChildName: "အားလုံး",
-    successRate: 86,
-    isEnabled: true
-  },
-  {
-    id: "m2",
-    title: "Firework ဂိမ်း",
-    modality: "game",
-    sensoryTag: "အသံကျယ်",
-    isRisky: true,
-    isPersonalized: false,
-    assignedChildId: null,
-    assignedChildName: "အားလုံး",
-    successRate: 47,
-    isEnabled: true
-  },
-  {
-    id: "m3",
-    title: "မိသားစု ဓာတ်ပုံများ",
-    modality: "family_photo",
-    sensoryTag: "—",
-    isPersonalized: true,
-    assignedChildId: "c1",
-    assignedChildName: "Hnin ချည်း",
-    assignedChildColor: "bg-red-950/80 text-rose-300 border-rose-900/60",
-    typeIcon: "image",
-    successRate: 82,
-    isEnabled: true
-  },
-  {
-    id: "m4",
-    title: "အဖေ့အသံ voice note",
-    modality: "voice_note",
-    sensoryTag: "—",
-    isPersonalized: true,
-    assignedChildId: "c2",
-    assignedChildName: "Kaung ချည်း",
-    assignedChildColor: "bg-blue-950/80 text-blue-300 border-blue-900/60",
-    typeIcon: "mic",
-    successRate: null,
-    isEnabled: true
-  }
-];
-
 export default function CaregiverPortal() {
-  const [children, setChildren] = useState<ChildProfile[]>(INITIAL_CHILDREN);
-  const [mediaList, setMediaList] = useState<MediaItem[]>(INITIAL_MEDIA);
+  const router = useRouter();
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authenticatedUser, setAuthenticatedUser] = useState<{ id: string; email: string } | null>(null);
+
+  const [children, setChildren] = useState<ChildProfile[]>([]);
+  const [mediaList, setMediaList] = useState<MediaItem[]>([]);
   const [selectedChildId, setSelectedChildId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"overview" | "trend" | "logs">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "profile" | "trend" | "logs">("overview");
   const [selectedChildFilter, setSelectedChildFilter] = useState<string>("ALL");
-  const [mainNav, setMainNav] = useState<"media" | "children" | "burnout">("media");
+  const [mainNav, setMainNav] = useState<"children" | "media" | "games" | "burnout">("children");
 
   // Modal State for Adding New Media
   const [isAddMediaOpen, setIsAddMediaOpen] = useState(false);
@@ -135,46 +70,356 @@ export default function CaregiverPortal() {
   const [newMediaIsPersonalized, setNewMediaIsPersonalized] = useState(false);
   const [newMediaAssignedChildId, setNewMediaAssignedChildId] = useState("c1");
 
+  // Modal State for Creating/Editing Child Account
+  const [isAddChildOpen, setIsAddChildOpen] = useState(false);
+  const [editingChildId, setEditingChildId] = useState<string | null>(null);
+  const [childModalStep, setChildModalStep] = useState<1 | 2>(1);
+  // Step 1 fields
+  const [newChildName, setNewChildName] = useState("");
+  const [newChildUsername, setNewChildUsername] = useState("");
+  const [newChildPassword, setNewChildPassword] = useState("");
+  const [newChildAge, setNewChildAge] = useState("7");
+  const [newChildAvatar, setNewChildAvatar] = useState<"bear" | "robot" | "star">("bear");
+  // Step 2 fields
+  const [newChildAutismLevel, setNewChildAutismLevel] = useState<"" | "1" | "2" | "3">("1");
+  const [newChildCommLevel, setNewChildCommLevel] = useState("phrase");
+  const [newChildTriggers, setNewChildTriggers] = useState<string[]>([]);
+  const [newChildCalming, setNewChildCalming] = useState<string[]>([]);
+  const [newChildLikes, setNewChildLikes] = useState<string[]>([]);
+  const [newChildDislikes, setNewChildDislikes] = useState<string[]>([]);
+  const [newChildMedications, setNewChildMedications] = useState<string[]>([]);
+  const [newChildAllergies, setNewChildAllergies] = useState<string[]>([]);
+  const [newChildTherapy, setNewChildTherapy] = useState<string[]>([]);
+  const [newChildEmergencyName, setNewChildEmergencyName] = useState("");
+  const [newChildEmergencyPhone, setNewChildEmergencyPhone] = useState("");
+  const [newChildEmergencyRelation, setNewChildEmergencyRelation] = useState("မိဘ");
+  const [newChildNotes, setNewChildNotes] = useState("");
+  // Tag input buffers
+  const [tagInputs, setTagInputs] = useState<Record<string, string>>({
+    triggers: "", calming: "", likes: "", dislikes: "", medications: "", allergies: ""
+  });
+  const [childModalError, setChildModalError] = useState("");
+  const [childModalLoading, setChildModalLoading] = useState(false);
+
+  useEffect(() => {
+    const token = localStorage.getItem("teacher_token");
+    if (!token) {
+      router.push("/caregiver-portal/login");
+      return;
+    }
+
+    fetch("http://localhost:4001/api/auth/me", {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+      .then(res => res.json())
+      .then(data => {
+        if (data.success && data.user) {
+          setAuthenticatedUser(data.user);
+          // Fetch registered children for caregiver if available
+          fetch("http://localhost:4001/api/caregiver/children", {
+            headers: { Authorization: `Bearer ${token}` }
+          })
+            .then(res => res.json())
+            .then(cData => {
+              if (cData.success && cData.children && cData.children.length > 0) {
+                const mapped: ChildProfile[] = cData.children.map((c: any, index: number) => ({
+                  id: c.id,
+                  name: c.name,
+                  age: c.age || 7,
+                  color: index === 0 ? "bg-rose-500/20 text-rose-300 border-rose-500/40" : index === 1 ? "bg-blue-500/20 text-blue-300 border-blue-500/40" : "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
+                  anxietyIndex: 0.35,
+                  emotion: "Happy",
+                  hasActiveAlert: false,
+                  sensitivity: "Medium",
+                  autismLevel: c.autismLevel,
+                  communicationLevel: c.communicationLevel,
+                  triggers: c.triggers || [],
+                  calmingStrategies: c.calmingStrategies || [],
+                  likes: c.likes || [],
+                  dislikes: c.dislikes || [],
+                  medications: c.medications || [],
+                  allergies: c.allergies || [],
+                  therapyTypes: c.therapyTypes || [],
+                  emergencyContact: c.emergencyContact || null,
+                  notes: c.notes || null
+                }));
+                setChildren(mapped);
+              }
+
+              // Fetch Real Media Items from Backend API
+              fetch("http://localhost:4001/api/caregiver/media", {
+                headers: { Authorization: `Bearer ${token}` }
+              })
+                .then(mRes => mRes.json())
+                .then(mData => {
+                  if (mData.success && mData.media) {
+                    setMediaList(mData.media);
+                  }
+                })
+                .catch(() => {});
+            })
+            .catch(err => console.error("Error fetching caregiver children:", err))
+            .finally(() => setAuthLoading(false));
+        } else {
+          localStorage.removeItem("teacher_token");
+          localStorage.removeItem("teacher_user");
+          router.push("/caregiver-portal/login");
+        }
+      })
+      .catch(() => {
+        const storedUser = localStorage.getItem("teacher_user");
+        if (storedUser) {
+          try {
+            setAuthenticatedUser(JSON.parse(storedUser));
+            setAuthLoading(false);
+          } catch {
+            router.push("/caregiver-portal/login");
+          }
+        } else {
+          router.push("/caregiver-portal/login");
+        }
+      });
+  }, [router]);
+
+  const handleLogout = () => {
+    localStorage.removeItem("teacher_token");
+    localStorage.removeItem("teacher_user");
+    router.push("/caregiver-portal/login");
+  };
+
   const activeAlerts = children.filter(c => c.hasActiveAlert);
   const selectedChild = children.find(c => c.id === selectedChildId);
 
   const toggleMediaEnabled = (id: string) => {
+    const token = localStorage.getItem("teacher_token");
     setMediaList(prev => prev.map(m => m.id === id ? { ...m, isEnabled: !m.isEnabled } : m));
+    if (token) {
+      fetch(`http://localhost:4001/api/caregiver/media/${id}/toggle`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${token}` }
+      }).catch(() => {});
+    }
   };
 
-  const handleAddMedia = (e: React.FormEvent) => {
+  const handleAddMedia = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newMediaTitle.trim()) return;
 
+    const token = localStorage.getItem("teacher_token");
     let targetChildName = "အားလုံး";
-    let targetChildColor = "";
-    let iconType: "image" | "mic" | "default" = "default";
 
     if (newMediaIsPersonalized) {
       const foundChild = children.find(c => c.id === newMediaAssignedChildId);
       if (foundChild) {
         targetChildName = `${foundChild.name} ချည်း`;
-        targetChildColor = foundChild.id === "c1" ? "bg-red-950/80 text-rose-300 border-rose-900/60" : "bg-blue-950/80 text-blue-300 border-blue-900/60";
       }
     }
 
-    const newItem: MediaItem = {
-      id: `m_${Date.now()}`,
+    const payload = {
       title: newMediaTitle.trim(),
-      modality: "custom",
       sensoryTag: newMediaSensoryTag,
       isPersonalized: newMediaIsPersonalized,
-      assignedChildId: newMediaIsPersonalized ? newMediaAssignedChildId : null,
-      assignedChildName: targetChildName,
-      assignedChildColor: targetChildColor,
-      typeIcon: iconType,
-      successRate: null,
-      isEnabled: true
+      assignedChildId: newMediaIsPersonalized ? newMediaAssignedChildId : null
     };
 
-    setMediaList(prev => [newItem, ...prev]);
-    setIsAddMediaOpen(false);
+    if (token) {
+      try {
+        const res = await fetch("http://localhost:4001/api/caregiver/media", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success && data.item) {
+          setMediaList(prev => [{
+            ...data.item,
+            assignedChildName: targetChildName,
+            sensoryTag: newMediaSensoryTag
+          }, ...prev]);
+        }
+      } catch (err) {
+        console.error("Error adding media:", err);
+      }
+    }
+
     setNewMediaTitle("");
+    setNewMediaSensoryTag("တိတ်ဆိတ်");
+    setNewMediaIsPersonalized(false);
+    setIsAddMediaOpen(false);
+  };
+
+  const resetChildModal = () => {
+    setEditingChildId(null);
+    setChildModalStep(1);
+    setNewChildName(""); setNewChildUsername(""); setNewChildPassword(""); setNewChildAge("7"); setNewChildAvatar("bear");
+    setNewChildAutismLevel("1"); setNewChildCommLevel("phrase");
+    setNewChildTriggers([]); setNewChildCalming([]); setNewChildLikes([]); setNewChildDislikes([]);
+    setNewChildMedications([]); setNewChildAllergies([]); setNewChildTherapy([]);
+    setNewChildEmergencyName(""); setNewChildEmergencyPhone(""); setNewChildEmergencyRelation("မိဘ");
+    setNewChildNotes(""); setChildModalError("");
+    setTagInputs({ triggers: "", calming: "", likes: "", dislikes: "", medications: "", allergies: "" });
+  };
+
+  const openEditChildModal = (child: ChildProfile) => {
+    setEditingChildId(child.id);
+    setChildModalStep(1);
+    setNewChildName(child.name);
+    setNewChildUsername(child.id);
+    setNewChildPassword("••••••••");
+    setNewChildAge(String(child.age));
+    setNewChildAutismLevel(child.autismLevel ? String(child.autismLevel) as any : "1");
+    setNewChildCommLevel(child.communicationLevel || "phrase");
+    setNewChildTriggers(child.triggers || []);
+    setNewChildCalming(child.calmingStrategies || []);
+    setNewChildLikes(child.likes || []);
+    setNewChildDislikes(child.dislikes || []);
+    setNewChildMedications(child.medications || []);
+    setNewChildAllergies(child.allergies || []);
+    setNewChildTherapy(child.therapyTypes || []);
+    setNewChildEmergencyName(child.emergencyContact?.name || "");
+    setNewChildEmergencyPhone(child.emergencyContact?.phone || "");
+    setNewChildEmergencyRelation(child.emergencyContact?.relation || "မိဘ");
+    setNewChildNotes(child.notes || "");
+    setChildModalError("");
+    setIsAddChildOpen(true);
+  };
+
+  const addTag = (field: string, setter: React.Dispatch<React.SetStateAction<string[]>>, current: string[]) => {
+    const val = tagInputs[field]?.trim();
+    if (val && !current.includes(val)) setter([...current, val]);
+    setTagInputs(prev => ({ ...prev, [field]: "" }));
+  };
+
+  const removeTag = (setter: React.Dispatch<React.SetStateAction<string[]>>, current: string[], idx: number) => {
+    setter(current.filter((_, i) => i !== idx));
+  };
+
+  const THERAPY_OPTIONS = ["ABA", "Speech Therapy", "Occupational Therapy (OT)", "Physical Therapy (PT)", "Play Therapy", "Music Therapy"];
+
+  const handleAddChild = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newChildName.trim()) {
+      setChildModalError("ကျေးဇူးပြု၍ ကလေးအမည် ပြည့်စုံစွာ ဖြည့်စွက်ပါ");
+      return;
+    }
+
+    if (!editingChildId && (!newChildUsername.trim() || !newChildPassword.trim())) {
+      setChildModalError("ကျေးဇူးပြု၍ Username နှင့် Password ပြည့်စုံစွာ ဖြည့်စွက်ပါ");
+      return;
+    }
+
+    const token = localStorage.getItem("teacher_token");
+    setChildModalLoading(true);
+    setChildModalError("");
+
+    const payload = {
+      name: newChildName.trim(),
+      ...(newChildUsername ? { username: newChildUsername.trim() } : {}),
+      ...(newChildPassword && newChildPassword !== "••••••••" ? { password: newChildPassword.trim() } : {}),
+      age: parseInt(newChildAge) || 7,
+      sensoryPreferences: { avatarType: newChildAvatar, soundSensitivity: "medium", colorPreference: "cool" },
+      autismLevel: newChildAutismLevel ? parseInt(newChildAutismLevel) : null,
+      communicationLevel: newChildCommLevel,
+      triggers: newChildTriggers,
+      calmingStrategies: newChildCalming,
+      likes: newChildLikes,
+      dislikes: newChildDislikes,
+      medications: newChildMedications,
+      allergies: newChildAllergies,
+      therapyTypes: newChildTherapy,
+      emergencyContact: newChildEmergencyName ? {
+        name: newChildEmergencyName.trim(),
+        phone: newChildEmergencyPhone.trim(),
+        relation: newChildEmergencyRelation
+      } : null,
+      notes: newChildNotes.trim() || null
+    };
+
+    try {
+      if (editingChildId) {
+        // UPDATE MODE
+        if (token) {
+          await fetch(`http://localhost:4001/api/caregiver/child/${editingChildId}`, {
+            method: "PUT",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": `Bearer ${token}`
+            },
+            body: JSON.stringify(payload)
+          }).catch(err => console.error("Update API call failed:", err));
+        }
+
+        // Update local state
+        setChildren(prev => prev.map(c => {
+          if (c.id === editingChildId) {
+            return {
+              ...c,
+              name: payload.name,
+              age: payload.age,
+              autismLevel: payload.autismLevel,
+              communicationLevel: payload.communicationLevel,
+              triggers: payload.triggers,
+              calmingStrategies: payload.calmingStrategies,
+              likes: payload.likes,
+              dislikes: payload.dislikes,
+              medications: payload.medications,
+              allergies: payload.allergies,
+              therapyTypes: payload.therapyTypes,
+              emergencyContact: payload.emergencyContact,
+              notes: payload.notes
+            };
+          }
+          return c;
+        }));
+
+        setIsAddChildOpen(false);
+        resetChildModal();
+      } else {
+        // CREATE MODE
+        const res = await fetch("http://localhost:4001/api/caregiver/child", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`
+          },
+          body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        if (res.ok && data.success && data.child) {
+          const newProfile: ChildProfile = {
+            id: data.child.id,
+            name: data.child.name,
+            age: data.child.age,
+            color: "bg-purple-500/20 text-purple-300 border-purple-500/40",
+            anxietyIndex: 0.20,
+            emotion: "Happy",
+            hasActiveAlert: false,
+            sensitivity: "Medium",
+            autismLevel: data.child.autismLevel,
+            communicationLevel: data.child.communicationLevel,
+            triggers: data.child.triggers || [],
+            calmingStrategies: data.child.calmingStrategies || [],
+            likes: data.child.likes || [],
+            dislikes: data.child.dislikes || [],
+            therapyTypes: data.child.therapyTypes || [],
+          };
+          setChildren(prev => [...prev, newProfile]);
+          setIsAddChildOpen(false);
+          resetChildModal();
+        } else {
+          setChildModalError(data.error || "အကောင့်ဖန်တီးခြင်း မအောင်မြင်ပါ။");
+        }
+      }
+    } catch (err: any) {
+      console.error(err);
+      setChildModalError("Server သို့ ချိတ်ဆက်၍ မရပါ။");
+    } finally {
+      setChildModalLoading(false);
+    }
   };
 
   const filteredMedia = mediaList.filter(m => {
@@ -182,53 +427,139 @@ export default function CaregiverPortal() {
     return !m.assignedChildId || m.assignedChildId === selectedChildFilter;
   });
 
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-[#121212] text-slate-100 flex flex-col items-center justify-center gap-3 font-sans select-none">
+        <div className="w-9 h-9 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+        <p className="text-xs font-semibold text-slate-400">Authenticating Caregiver Session...</p>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-[#121212] text-slate-100 flex font-sans select-none">
+    <div className="h-screen max-h-screen overflow-hidden bg-[#121212] text-slate-100 flex flex-col font-sans select-none">
       
-      {/* 1. LEFT SIDEBAR (Matching UI Spec) */}
-      <aside className="w-64 bg-[#181818] border-r border-[#262626] p-6 flex flex-col justify-between">
-        <div className="space-y-6">
-          <span className="text-xs font-bold text-slate-500 tracking-wider">Account</span>
-
-          <nav className="space-y-2">
-            {/* Nav Item 1: Children Overview */}
-            <button
-              onClick={() => { setMainNav("children"); setSelectedChildId(null); }}
-              className={`w-full p-3 rounded-xl flex items-center gap-3 text-sm font-medium transition ${
-                mainNav === "children" && !selectedChildId ? "bg-[#242424] text-white font-bold" : "text-slate-400 hover:text-slate-200"
-              }`}
-            >
-              <Users className="h-5 w-5 text-slate-400" />
-              <span>ကလေးများ ({children.length})</span>
-            </button>
-
-            {/* Nav Item 2: Media Management (Active by Default as in UI Screenshot) */}
-            <button
-              onClick={() => setMainNav("media")}
-              className={`w-full p-3 rounded-xl flex items-center gap-3 text-sm font-medium transition ${
-                mainNav === "media" ? "bg-[#242424] text-white font-bold" : "text-slate-400 hover:text-slate-200"
-              }`}
-            >
-              <Activity className="h-5 w-5 text-blue-400" />
-              <span>Media စီမံခန့်ခွဲမှု</span>
-            </button>
-
-            {/* Nav Item 3: Caregiver Burnout Support */}
-            <button
-              onClick={() => setMainNav("burnout")}
-              className={`w-full p-3 rounded-xl flex items-center gap-3 text-sm font-medium transition ${
-                mainNav === "burnout" ? "bg-[#242424] text-white font-bold" : "text-slate-400 hover:text-slate-200"
-              }`}
-            >
-              <Heart className="h-5 w-5 text-rose-400" />
-              <span>မိသားစုများအတွက်</span>
-            </button>
-          </nav>
+      {/* 1. TOP FIXED NAVBAR */}
+      <header className="h-16 flex-shrink-0 bg-[#181818] border-b border-[#262626] px-6 flex items-center justify-between z-30 shadow-md">
+        
+        {/* Left Logo / Brand */}
+        <div className="flex items-center gap-3 cursor-pointer" onClick={() => { setMainNav("children"); setSelectedChildId(null); setIsAddChildOpen(false); }}>
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white shadow-lg shadow-blue-900/30">
+            <Brain className="h-5 w-5" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="font-extrabold text-sm text-slate-100 tracking-wide">AutismCare</h1>
+              <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-blue-950/80 border border-blue-800 text-blue-300">
+                Caregiver Portal
+              </span>
+            </div>
+            <p className="text-[10px] text-slate-400">Sensory & Behavioral Management Console</p>
+          </div>
         </div>
-      </aside>
 
-      {/* 2. CENTER MAIN CONTENT WORKSPACE */}
-      <main className="flex-1 bg-[#1a1a1a] p-8 overflow-y-auto">
+
+
+        {/* Right Status & Profile Controls */}
+        <div className="flex items-center gap-4">
+          {activeAlerts.length > 0 && (
+            <div className="flex items-center gap-1.5 px-3 py-1 bg-red-950/80 border border-red-800 text-rose-300 rounded-full text-xs font-bold animate-pulse">
+              <AlertTriangle className="h-3.5 w-3.5 text-red-400" />
+              <span>{activeAlerts.length} Meltdown Active</span>
+            </div>
+          )}
+
+          {authenticatedUser && (
+            <div className="flex items-center gap-2 pl-3 border-l border-[#2e2e2e]">
+              <div className="w-8 h-8 rounded-full bg-blue-900/40 border border-blue-700/50 flex items-center justify-center text-blue-300 font-bold text-xs">
+                {authenticatedUser.email[0].toUpperCase()}
+              </div>
+              <span className="text-xs text-slate-300 font-medium hidden md:inline truncate max-w-[150px]">
+                {authenticatedUser.email}
+              </span>
+            </div>
+          )}
+
+          <button
+            onClick={handleLogout}
+            title="Logout"
+            className="p-2 bg-[#222222] hover:bg-red-950/50 hover:text-red-400 border border-[#333333] text-slate-400 rounded-xl transition"
+          >
+            <LogOut className="h-4 w-4" />
+          </button>
+        </div>
+
+      </header>
+
+      {/* 2. BODY SECTION (Fixed height below Top Navbar) */}
+      <div className="flex-1 flex overflow-hidden">
+        
+        {/* LEFT SIDEBAR (Fixed & Independent Scroll) */}
+        <aside className="w-60 flex-shrink-0 bg-[#181818] border-r border-[#262626] p-5 flex flex-col justify-between overflow-y-auto">
+          <div className="space-y-6">
+            <span className="text-[11px] font-bold text-slate-500 tracking-wider uppercase">Account Navigation</span>
+
+            <nav className="space-y-1.5">
+              <button
+                onClick={() => { setMainNav("children"); setSelectedChildId(null); setIsAddChildOpen(false); }}
+                className={`w-full p-2.5 rounded-xl flex items-center gap-3 text-xs font-semibold transition ${
+                  mainNav === "children" && !selectedChildId && !isAddChildOpen ? "bg-[#282828] text-white border border-[#383838]" : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Users className="h-4 w-4 text-blue-400" />
+                <span>ကလေးများ Overview ({children.length})</span>
+              </button>
+
+              <button
+                onClick={() => { setMainNav("media"); setIsAddChildOpen(false); }}
+                className={`w-full p-2.5 rounded-xl flex items-center gap-3 text-xs font-semibold transition ${
+                  mainNav === "media" ? "bg-[#282828] text-white border border-[#383838]" : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Activity className="h-4 w-4 text-emerald-400" />
+                <span>🎵 Media စီမံခန့်ခွဲမှု</span>
+              </button>
+
+              <button
+                onClick={() => { setMainNav("games"); setIsAddChildOpen(false); }}
+                className={`w-full p-2.5 rounded-xl flex items-center gap-3 text-xs font-semibold transition ${
+                  mainNav === "games" ? "bg-[#282828] text-white border border-[#383838]" : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Brain className="h-4 w-4 text-purple-400" />
+                <span>🎮 Games Controls</span>
+              </button>
+
+              <button
+                onClick={() => { setMainNav("burnout"); setIsAddChildOpen(false); }}
+                className={`w-full p-2.5 rounded-xl flex items-center gap-3 text-xs font-semibold transition ${
+                  mainNav === "burnout" ? "bg-[#282828] text-white border border-[#383838]" : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Heart className="h-4 w-4 text-rose-400" />
+                <span>မိသားစု ပံ့ပိုးမှု</span>
+              </button>
+            </nav>
+          </div>
+
+          {/* Sidebar Footer */}
+          <div className="pt-4 border-t border-[#262626] space-y-3">
+            <div className="p-3 bg-[#121212] border border-[#2a2a2a] rounded-xl space-y-1">
+              <span className="text-[10px] font-bold text-slate-400 block">Logged in as:</span>
+              <p className="text-xs font-semibold text-slate-200 truncate">{authenticatedUser?.email || "Caregiver"}</p>
+            </div>
+            <button
+              onClick={handleLogout}
+              className="w-full p-2 rounded-xl border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-400 flex items-center justify-center gap-2 text-xs font-semibold transition"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>ထွက်မည် (Logout)</span>
+            </button>
+          </div>
+        </aside>
+
+        {/* CENTER MAIN CONTENT WORKSPACE (ONLY THIS AREA IS SCROLLABLE!) */}
+        <main className="flex-1 bg-[#121212] p-8 overflow-y-auto">
 
         {/* SCREEN 1: MEDIA CATALOG (Matching User's Provided Screenshot) */}
         {mainNav === "media" && (
@@ -347,11 +678,11 @@ export default function CaregiverPortal() {
           </div>
         )}
 
-        {/* SCREEN 2: CHILDREN OVERVIEW & DETAIL DASHBOARD */}
+        {/* SCREEN 2: CHILDREN OVERVIEW & DETAIL DASHBOARD & DYNAMIC FORM SWITCH */}
         {mainNav === "children" && (
           <div className="space-y-6 max-w-5xl">
             {/* Active Meltdown Priority Banners */}
-            {activeAlerts.length > 0 && (
+            {activeAlerts.length > 0 && !isAddChildOpen && (
               <div className="space-y-3">
                 {activeAlerts.map(alertChild => (
                   <div key={alertChild.id} className="p-4 bg-red-950/90 border border-red-500 rounded-2xl flex items-center justify-between shadow-lg animate-pulse">
@@ -363,7 +694,7 @@ export default function CaregiverPortal() {
                       </div>
                     </div>
                     <button 
-                      onClick={() => setSelectedChildId(alertChild.id)}
+                      onClick={() => { setIsAddChildOpen(false); setSelectedChildId(alertChild.id); }}
                       className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white font-bold text-xs rounded-xl shadow"
                     >
                       Inspect Child State
@@ -373,16 +704,349 @@ export default function CaregiverPortal() {
               </div>
             )}
 
-            {!selectedChild ? (
+            {/* DYNAMIC VIEW SWITCH 1: CHILD PROFILE FORM STEPPER (CREATE / EDIT MODE) */}
+            {isAddChildOpen ? (
+              <div className="bg-[#1e1e1e] border border-[#2e2e2e] rounded-3xl p-7 space-y-6 shadow-2xl animate-fade-in">
+                
+                {/* Form View Header */}
+                <div className="flex items-center justify-between border-b border-[#2e2e2e] pb-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-2xl bg-blue-600/20 border border-blue-500/40 flex items-center justify-center text-blue-400">
+                      <Brain className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h2 className="text-xl font-bold text-slate-100">
+                        {editingChildId ? `${newChildName || 'ကလေး'} ၏ Profile ကို ပြင်ဆင်ရန်` : "ကလေး Profile အသစ် ဖန်တီးရန်"}
+                      </h2>
+                      <p className="text-xs text-slate-400">Caregiver Dashboard • Dynamic Stepper Form</p>
+                    </div>
+                  </div>
+                  <button 
+                    onClick={() => { setIsAddChildOpen(false); resetChildModal(); }} 
+                    className="px-4 py-2 bg-[#262626] hover:bg-[#333333] border border-[#383838] text-slate-300 rounded-xl text-xs font-semibold transition flex items-center gap-1.5"
+                  >
+                    <X className="h-4 w-4" />
+                    <span>မလုပ်တော့ပါ (Cancel)</span>
+                  </button>
+                </div>
+
+                {/* Dynamic Step Tabs Switcher */}
+                <div className="flex items-center gap-3 border-b border-[#2e2e2e] pb-3">
+                  <button
+                    type="button"
+                    onClick={() => setChildModalStep(1)}
+                    className={`px-5 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
+                      childModalStep === 1 
+                        ? "bg-[#0957d0] text-white shadow-lg" 
+                        : "bg-[#242424] text-slate-400 hover:text-slate-200 border border-[#333333]"
+                    }`}
+                  >
+                    <User className="h-4 w-4" />
+                    <span>1. အခြေခံ အချက်အလက်</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!newChildName.trim()) {
+                        setChildModalError("ကျေးဇူးပြု၍ ကလေးအမည် ဖြည့်သွင်းပါ");
+                        return;
+                      }
+                      setChildModalError("");
+                      setChildModalStep(2);
+                    }}
+                    className={`px-5 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
+                      childModalStep === 2 
+                        ? "bg-[#0957d0] text-white shadow-lg" 
+                        : "bg-[#242424] text-slate-400 hover:text-slate-200 border border-[#333333]"
+                    }`}
+                  >
+                    <Brain className="h-4 w-4 text-purple-400" />
+                    <span>2. Autism Profile အသေးစိတ်</span>
+                  </button>
+                </div>
+
+                {childModalError && (
+                  <div className="p-3 bg-red-950/80 border border-red-500/50 rounded-xl text-xs font-semibold text-red-300">
+                    ⚠️ {childModalError}
+                  </div>
+                )}
+
+                {/* ── STEP 1 FORM ── */}
+                {childModalStep === 1 && (
+                  <div className="space-y-5 animate-fade-in max-w-2xl">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-slate-300">ကလေးအမည် (Full Name) *</label>
+                      <input type="text" required value={newChildName} onChange={e => setNewChildName(e.target.value)}
+                        placeholder="ဥပမာ 'Aung Aung'"
+                        className="w-full bg-[#242424] border border-[#333333] rounded-xl px-4 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-blue-500" />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-slate-300">Username {!editingChildId && "*"}</label>
+                        <input type="text" required={!editingChildId} value={newChildUsername} onChange={e => setNewChildUsername(e.target.value.toLowerCase().trim())}
+                          disabled={!!editingChildId}
+                          placeholder="aung123"
+                          className="w-full bg-[#242424] border border-[#333333] rounded-xl px-4 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-blue-500 disabled:opacity-50" />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-slate-300">Password {!editingChildId && "*"}</label>
+                        <input type="password" required={!editingChildId} value={newChildPassword} onChange={e => setNewChildPassword(e.target.value)}
+                          placeholder="••••••••"
+                          className="w-full bg-[#242424] border border-[#333333] rounded-xl px-4 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-blue-500" />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-slate-300">အသက် (Age) *</label>
+                        <input type="number" required min={1} max={18} value={newChildAge} onChange={e => setNewChildAge(e.target.value)}
+                          className="w-full bg-[#242424] border border-[#333333] rounded-xl px-4 py-2.5 text-xs text-slate-200 focus:outline-none" />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-slate-300">Sensory Avatar</label>
+                        <select value={newChildAvatar} onChange={e => setNewChildAvatar(e.target.value as any)}
+                          className="w-full bg-[#242424] border border-[#333333] rounded-xl px-4 py-2.5 text-xs text-slate-200 focus:outline-none">
+                          <option value="bear">🐻 Bear Avatar</option>
+                          <option value="robot">🤖 Robot Avatar</option>
+                          <option value="star">🌟 Star Avatar</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* ── STEP 2 FORM ── */}
+                {childModalStep === 2 && (
+                  <div className="space-y-6 animate-fade-in">
+
+                    {/* Autism Level */}
+                    <div className="space-y-2 max-w-xl">
+                      <label className="text-xs font-semibold text-slate-300">Autism Level (ASD)</label>
+                      <div className="flex gap-3">
+                        {(["1", "2", "3"] as const).map(lvl => (
+                          <button key={lvl} type="button"
+                            onClick={() => setNewChildAutismLevel(lvl)}
+                            className={`flex-1 py-3 rounded-xl border text-xs font-bold transition ${newChildAutismLevel === lvl ? "bg-blue-600 border-blue-500 text-white shadow-lg" : "bg-[#242424] border-[#383838] text-slate-400 hover:text-white"}`}>
+                            Level {lvl}
+                          </button>
+                        ))}
+                      </div>
+                      <p className="text-[11px] text-slate-400">
+                        {newChildAutismLevel === "1" && "Level 1 — Support လိုအပ်မှု အနည်းငယ် (Asperger's နှင့် ဆင်တူ)"}
+                        {newChildAutismLevel === "2" && "Level 2 — Support လိုအပ်မှု သိသာထင်ရှား"}
+                        {newChildAutismLevel === "3" && "Level 3 — Support လိုအပ်မှု အလွန်များ"}
+                      </p>
+                    </div>
+
+                    {/* Communication Level */}
+                    <div className="space-y-1.5 max-w-xl">
+                      <label className="text-xs font-semibold text-slate-300">ဆက်သွယ်ရေး အဆင့် (Communication Level)</label>
+                      <select value={newChildCommLevel} onChange={e => setNewChildCommLevel(e.target.value)}
+                        className="w-full bg-[#242424] border border-[#333333] rounded-xl px-4 py-2.5 text-xs text-slate-200 focus:outline-none">
+                        <option value="nonverbal">Nonverbal — စကားမပြောနိုင်</option>
+                        <option value="single_word">Single Word — တစ်လုံးချင်း</option>
+                        <option value="phrase">Phrase — စကားစုများ</option>
+                        <option value="sentence">Sentence — ဝါကျပြည့်</option>
+                      </select>
+                    </div>
+
+                    {/* Tag Input Helper Component with Suggestions */}
+                    <div className="grid grid-cols-2 gap-5">
+                      {([
+                        {
+                          label: "🔴 Triggers (Meltdown ဖြစ်စေသော အကြောင်းများ)",
+                          field: "triggers",
+                          state: newChildTriggers,
+                          setter: setNewChildTriggers,
+                          placeholder: "ဥပမာ: အသံကျယ်မှု",
+                          suggestions: newChildAutismLevel ? [
+                            ...(newChildAutismLevel === "1" ? ["အစီအစဉ် ရုတ်တရက်ပြောင်းခြင်း", "လူအများကြား ကြာရှည်နေရခြင်း", "ရှုံးသွားခြင်း/မှားသွားခြင်း", "အသံကျယ်/မီးရောင်", "စွပ်စွဲခံရခြင်း"] : []),
+                            ...(newChildAutismLevel === "2" ? ["လိုချင်တာ မပြောပြနိုင်ခြင်း", "လူစည်ကားသောနေရာ", "မကြိုက်သော အစားအသောက်", "Routine နှောင့်ယှက်ခံရခြင်း", "အိပ်ရေးပျက်ခြင်း/ဗိုက်ဆာခြင်း"] : []),
+                            ...(newChildAutismLevel === "3" ? ["စပီကာ/ကားဟွန်း အသံကျယ်", "ခန္ဓာကိုယ် နာကျင်မှု", "ပတ်ဝန်းကျင် ပြောင်းလဲခြင်း", "အမိန့်များစွာ ပေးခံရခြင်း", "လူအုပ်ကြား ရောက်သွားခြင်း"] : [])
+                          ] : []
+                        },
+                        {
+                          label: "🟢 Calming Strategies (ငြိမ်သက်စေသော နည်းလမ်းများ)",
+                          field: "calming",
+                          state: newChildCalming,
+                          setter: setNewChildCalming,
+                          placeholder: "ဥပမာ: ဂီတနားထောင်ခြင်း",
+                          suggestions: newChildAutismLevel ? [
+                            ...(newChildAutismLevel === "1" ? ["သီးသန့် နေရာတွင် နားခြင်း", "Headphone ဖြင့် သီချင်းနားထောင်ခြင်း", "စာဖတ်ခြင်း/ဂိမ်းဆော့ခြင်း", "အသက်ရှူလေ့ကျင့်ခန်း"] : []),
+                            ...(newChildAutismLevel === "2" ? ["တစ်ယောက်တည်း တိတ်ဆိတ်စွာနေခြင်း", "ကြိုက်သော အရုပ် ကိုင်ထားခြင်း", "ရေနွေးနွေးဖြင့် ရေချိုးခြင်း", "ညင်သာသော တေးဂီတ"] : []),
+                            ...(newChildAutismLevel === "3" ? ["Noise-canceling Headphone", "လေးလံသော စောင် (Weighted blanket)", "ပွေ့ဖက်/ငြိမ်သက်စွာ ပွတ်သပ်ပေးခြင်း", "Deep pressure therapy"] : [])
+                          ] : []
+                        },
+                        { label: "💛 Likes (ကြိုက်နှစ်သက်သောများ)", field: "likes", state: newChildLikes, setter: setNewChildLikes, placeholder: "ဥပမာ: dinosaur", suggestions: [] },
+                        { label: "⚫ Dislikes (မကြိုက်သောများ)", field: "dislikes", state: newChildDislikes, setter: setNewChildDislikes, placeholder: "ဥပမာ: လင်းရောင်", suggestions: [] },
+                        { label: "💊 Medications (ဆေးများ)", field: "medications", state: newChildMedications, setter: setNewChildMedications, placeholder: "ဥပမာ: Risperidone 0.5mg", suggestions: [] },
+                        { label: "⚠️ Allergies (ဓာတ်မတည့်မှုများ)", field: "allergies", state: newChildAllergies, setter: setNewChildAllergies, placeholder: "ဥပမာ: Peanuts", suggestions: [] },
+                      ]).map(({ label, field, state, setter, placeholder, suggestions }) => (
+                        <div key={field} className="space-y-2 p-4 bg-[#151515] border border-[#2a2a2a] rounded-2xl">
+                          <label className="text-xs font-semibold text-slate-300">{label}</label>
+                          
+                          {/* Suggested Quick Add Chips for Level */}
+                          {suggestions && suggestions.length > 0 && (
+                            <div className="p-2.5 bg-[#1c1c1c] border border-[#2a2a2a] rounded-xl space-y-1.5">
+                              <span className="text-[10px] font-bold text-blue-400 flex items-center gap-1">
+                                ✨ Suggested for Level {newChildAutismLevel} (Quick Add):
+                              </span>
+                              <div className="flex flex-wrap gap-1">
+                                {suggestions.map((sug, idx) => {
+                                  const isAdded = state.includes(sug);
+                                  return (
+                                    <button
+                                      key={idx}
+                                      type="button"
+                                      disabled={isAdded}
+                                      onClick={() => {
+                                        if (!isAdded) setter([...state, sug]);
+                                      }}
+                                      className={`text-[10px] px-2.5 py-1 rounded-md border transition flex items-center gap-1 ${
+                                        isAdded 
+                                          ? "bg-blue-950/60 border-blue-800/60 text-blue-300 opacity-60 cursor-default" 
+                                          : "bg-[#252525] border-[#383838] text-slate-300 hover:border-blue-500 hover:text-white"
+                                      }`}
+                                    >
+                                      {isAdded ? "✓ " : "+ "}{sug}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={tagInputs[field] || ""}
+                              onChange={e => setTagInputs(prev => ({ ...prev, [field]: e.target.value }))}
+                              onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); addTag(field, setter, state); } }}
+                              placeholder={placeholder}
+                              className="flex-1 bg-[#242424] border border-[#333333] rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+                            />
+                            <button type="button" onClick={() => addTag(field, setter, state)}
+                              className="px-3.5 py-2 bg-[#2a2a2a] border border-[#383838] rounded-xl text-xs text-slate-300 hover:text-white transition">
+                              + Add
+                            </button>
+                          </div>
+                          {state.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 mt-2">
+                              {state.map((tag, i) => (
+                                <span key={i} className="flex items-center gap-1.5 px-2.5 py-1 bg-[#242424] border border-[#383838] rounded-full text-xs text-slate-200">
+                                  {tag}
+                                  <button type="button" onClick={() => removeTag(setter, state, i)} className="text-slate-500 hover:text-red-400 transition">
+                                    <X className="h-3 w-3" />
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Therapy Types */}
+                    <div className="space-y-2 p-4 bg-[#151515] border border-[#2a2a2a] rounded-2xl max-w-xl">
+                      <label className="text-xs font-semibold text-slate-300">🏥 Therapy အမျိုးအစားများ</label>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        {THERAPY_OPTIONS.map(t => (
+                          <label key={t} className="flex items-center gap-2 p-2.5 bg-[#242424] border border-[#333333] rounded-xl cursor-pointer hover:border-blue-500/50 transition">
+                            <input type="checkbox" checked={newChildTherapy.includes(t)}
+                              onChange={e => setNewChildTherapy(prev => e.target.checked ? [...prev, t] : prev.filter(x => x !== t))}
+                              className="w-4 h-4 accent-blue-600 cursor-pointer" />
+                            <span className="text-xs text-slate-300">{t}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Emergency Contact */}
+                    <div className="space-y-2 p-4 bg-[#151515] border border-[#2a2a2a] rounded-2xl max-w-xl">
+                      <label className="text-xs font-semibold text-slate-300">📞 အရေးပေါ် ဆက်သွယ်ရမည့် သူ</label>
+                      <div className="grid grid-cols-3 gap-3">
+                        <input type="text" value={newChildEmergencyName} onChange={e => setNewChildEmergencyName(e.target.value)}
+                          placeholder="အမည်" className="bg-[#242424] border border-[#333333] rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none" />
+                        <input type="text" value={newChildEmergencyPhone} onChange={e => setNewChildEmergencyPhone(e.target.value)}
+                          placeholder="ဖုန်းနံပါတ်" className="bg-[#242424] border border-[#333333] rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none" />
+                        <select value={newChildEmergencyRelation} onChange={e => setNewChildEmergencyRelation(e.target.value)}
+                          className="bg-[#242424] border border-[#333333] rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none">
+                          <option value="မိဘ">မိဘ</option>
+                          <option value="အဖေ">အဖေ</option>
+                          <option value="အမေ">အမေ</option>
+                          <option value="ဆရာ/ဆရာမ">ဆရာ/ဆရာမ</option>
+                          <option value="အခြား">အခြား</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* Notes */}
+                    <div className="space-y-1.5 p-4 bg-[#151515] border border-[#2a2a2a] rounded-2xl max-w-xl">
+                      <label className="text-xs font-semibold text-slate-300">📝 Caregiver မှတ်ချက် (Notes)</label>
+                      <textarea value={newChildNotes} onChange={e => setNewChildNotes(e.target.value)} rows={3}
+                        placeholder="ကလေးနှင့်ပတ်သက်သော အထူးမှတ်ချက်များ..."
+                        className="w-full bg-[#242424] border border-[#333333] rounded-xl px-4 py-2.5 text-xs text-slate-200 focus:outline-none resize-none" />
+                    </div>
+
+                  </div>
+                )}
+
+                {/* Form Action Controls */}
+                <div className="flex items-center justify-between pt-5 border-t border-[#2e2e2e]">
+                  {childModalStep === 1 ? (
+                    <>
+                      <button type="button" onClick={() => { setIsAddChildOpen(false); resetChildModal(); }}
+                        className="px-5 py-2.5 bg-[#262626] hover:bg-[#333333] text-slate-300 rounded-xl text-xs font-semibold border border-[#383838]">
+                        မလုပ်တော့ပါ (Cancel)
+                      </button>
+                      <button type="button"
+                        onClick={() => {
+                          if (!newChildName.trim()) {
+                            setChildModalError("ကျေးဇူးပြု၍ ကလေးအမည် ဖြည့်သွင်းပါ");
+                            return;
+                          }
+                          setChildModalError("");
+                          setChildModalStep(2);
+                        }}
+                        className="px-6 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold shadow flex items-center gap-2 transition">
+                        <span>Next: Profile Details →</span>
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button type="button" onClick={() => setChildModalStep(1)}
+                        className="px-5 py-2.5 bg-[#262626] hover:bg-[#333333] text-slate-300 rounded-xl text-xs font-semibold border border-[#383838]">
+                        ← Back to Basic Info
+                      </button>
+                      <button type="button" disabled={childModalLoading} onClick={handleAddChild as any}
+                        className="px-6 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold shadow flex items-center justify-center gap-2 transition">
+                        {childModalLoading ? "🔄 သိမ်းဆည်းနေသည်..." : (editingChildId ? "💾 ပြင်ဆင်ချက်များ သိမ်းမည်" : "✅ Profile ဖန်တီးမည်")}
+                      </button>
+                    </>
+                  )}
+                </div>
+
+              </div>
+            ) : !selectedChild ? (
               /* Multi-Child Summary Grid */
               <div className="space-y-4">
-                <h2 className="text-lg font-bold text-slate-100">ကလေးများ Overview</h2>
+                <div className="flex items-center justify-between">
+                  <h2 className="text-lg font-bold text-slate-100">ကလေးများ Overview</h2>
+                  <button 
+                    onClick={() => { setIsAddChildOpen(true); resetChildModal(); }}
+                    className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold shadow flex items-center gap-2 transition"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>ကလေးအကောင့်အသစ် ဖန်တီးရန်</span>
+                  </button>
+                </div>
                 <div className="grid grid-cols-3 gap-4">
                   {children.map(child => (
                     <div 
                       key={child.id}
                       onClick={() => setSelectedChildId(child.id)}
-                      className="p-5 bg-[#1e1e1e] border border-[#2e2e2e] hover:border-blue-500/80 rounded-2xl cursor-pointer transition space-y-3 shadow-md"
+                      className="p-5 bg-[#1e1e1e] border border-[#2e2e2e] hover:border-blue-500/80 rounded-2xl cursor-pointer transition space-y-3 shadow-md group"
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
@@ -390,10 +1054,32 @@ export default function CaregiverPortal() {
                             {child.name[0]}
                           </div>
                           <div>
-                            <h3 className="font-bold text-slate-100 text-base">{child.name}</h3>
+                            <h3 className="font-bold text-slate-100 text-base group-hover:text-blue-400 transition">{child.name}</h3>
                             <p className="text-xs text-slate-400">Age: {child.age} | Sensitivity: {child.sensitivity}</p>
                           </div>
                         </div>
+                      </div>
+
+                      {/* ASD Level & Communication Badges */}
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {child.autismLevel ? (
+                          <span className={`text-[10px] px-2 py-0.5 rounded-md font-bold border ${
+                            child.autismLevel === 1 ? "bg-blue-950/80 border-blue-800 text-blue-300" :
+                            child.autismLevel === 2 ? "bg-amber-950/80 border-amber-800 text-amber-300" :
+                            "bg-red-950/80 border-red-800 text-red-300"
+                          }`}>
+                            ASD Level {child.autismLevel}
+                          </span>
+                        ) : (
+                          <span className="text-[10px] px-2 py-0.5 rounded-md font-bold bg-[#282828] border border-[#383838] text-slate-400">
+                            ASD Level —
+                          </span>
+                        )}
+                        {child.communicationLevel && (
+                          <span className="text-[10px] px-2 py-0.5 rounded-md font-semibold bg-[#262626] border border-[#383838] text-slate-300">
+                            {child.communicationLevel}
+                          </span>
+                        )}
                       </div>
 
                       <div className="pt-2 border-t border-[#2e2e2e] flex items-center justify-between">
@@ -407,24 +1093,49 @@ export default function CaregiverPortal() {
                 </div>
               </div>
             ) : (
-              /* Single Child Detail View */
               <div className="space-y-6">
-                <div className="flex items-center justify-between">
+                {/* Child Detail Header with Badges */}
+                <div className="flex items-center justify-between bg-[#1e1e1e] border border-[#2e2e2e] p-5 rounded-2xl">
                   <div className="flex items-center gap-4">
-                    <div className={`w-12 h-12 rounded-full flex items-center justify-center font-bold text-lg border ${selectedChild.color}`}>
+                    <div className={`w-14 h-14 rounded-full flex items-center justify-center font-bold text-xl border ${selectedChild.color}`}>
                       {selectedChild.name[0]}
                     </div>
-                    <div>
-                      <h2 className="text-2xl font-bold text-slate-100">{selectedChild.name}</h2>
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-3">
+                        <h2 className="text-2xl font-bold text-slate-100">{selectedChild.name}</h2>
+                        {selectedChild.autismLevel && (
+                          <span className={`text-xs px-3 py-1 rounded-full font-bold border ${
+                            selectedChild.autismLevel === 1 ? "bg-blue-950/80 border-blue-800 text-blue-300" :
+                            selectedChild.autismLevel === 2 ? "bg-amber-950/80 border-amber-800 text-amber-300" :
+                            "bg-red-950/80 border-red-800 text-red-300"
+                          }`}>
+                            ASD Level {selectedChild.autismLevel}
+                          </span>
+                        )}
+                        {selectedChild.communicationLevel && (
+                          <span className="text-xs px-3 py-1 rounded-full font-semibold bg-[#2a2a2a] border border-[#383838] text-slate-300">
+                            💬 {selectedChild.communicationLevel}
+                          </span>
+                        )}
+                      </div>
                       <p className="text-xs text-slate-400">Age: {selectedChild.age} | Sensitivity: {selectedChild.sensitivity}</p>
                     </div>
                   </div>
-                  <button 
-                    onClick={() => setSelectedChildId(null)}
-                    className="px-3 py-1.5 bg-[#262626] hover:bg-[#333333] border border-[#383838] text-slate-300 text-xs font-semibold rounded-lg"
-                  >
-                    ← Back to Overview
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button 
+                      onClick={() => openEditChildModal(selectedChild)}
+                      className="px-3.5 py-2 bg-[#262626] hover:bg-[#333333] border border-[#383838] text-blue-400 hover:text-blue-300 text-xs font-semibold rounded-xl transition flex items-center gap-1.5"
+                    >
+                      <Edit3 className="h-4 w-4" />
+                      <span>Profile ပြင်မည်</span>
+                    </button>
+                    <button 
+                      onClick={() => setSelectedChildId(null)}
+                      className="px-3.5 py-2 bg-[#262626] hover:bg-[#333333] border border-[#383838] text-slate-300 text-xs font-semibold rounded-xl transition"
+                    >
+                      ← Back to Overview
+                    </button>
+                  </div>
                 </div>
 
                 {/* Child Detail Tab Header */}
@@ -434,6 +1145,12 @@ export default function CaregiverPortal() {
                     className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${activeTab === "overview" ? "bg-[#0957d0] text-white" : "text-slate-400 hover:text-white"}`}
                   >
                     <Activity className="h-4 w-4" /> Overview & Live Status
+                  </button>
+                  <button 
+                    onClick={() => setActiveTab("profile")}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${activeTab === "profile" ? "bg-[#0957d0] text-white" : "text-slate-400 hover:text-white"}`}
+                  >
+                    <Brain className="h-4 w-4 text-purple-400" /> Autism Profile & Care Details
                   </button>
                   <button 
                     onClick={() => setActiveTab("trend")}
@@ -451,17 +1168,297 @@ export default function CaregiverPortal() {
 
                 {/* Tab Body */}
                 {activeTab === "overview" && (
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="p-5 bg-[#1e1e1e] border border-[#2e2e2e] rounded-2xl space-y-2">
-                      <span className="text-xs text-slate-400 font-bold uppercase tracking-wider">Current Emotion</span>
-                      <p className="text-xl font-bold text-slate-100">{selectedChild.emotion}</p>
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="p-5 bg-[#1e1e1e] border border-[#2e2e2e] rounded-2xl space-y-2">
+                        <span className="text-xs text-slate-400 font-bold uppercase tracking-wider">Current Emotion</span>
+                        <p className="text-xl font-bold text-slate-100">{selectedChild.emotion}</p>
+                      </div>
+                      <div className="p-5 bg-[#1e1e1e] border border-[#2e2e2e] rounded-2xl space-y-2">
+                        <span className="text-xs text-slate-400 font-bold uppercase tracking-wider">Anxiety Score</span>
+                        <p className={`text-xl font-bold ${selectedChild.anxietyIndex > 0.6 ? "text-red-400" : "text-emerald-400"}`}>
+                          {(selectedChild.anxietyIndex * 100).toFixed(0)}%
+                        </p>
+                      </div>
                     </div>
-                    <div className="p-5 bg-[#1e1e1e] border border-[#2e2e2e] rounded-2xl space-y-2">
-                      <span className="text-xs text-slate-400 font-bold uppercase tracking-wider">Anxiety Score</span>
-                      <p className={`text-xl font-bold ${selectedChild.anxietyIndex > 0.6 ? "text-red-400" : "text-emerald-400"}`}>
-                        {(selectedChild.anxietyIndex * 100).toFixed(0)}%
-                      </p>
+
+                    {/* Quick Profile Summary in Overview */}
+                    <div className="p-5 bg-[#1e1e1e] border border-[#2e2e2e] rounded-2xl space-y-3">
+                      <div className="flex items-center justify-between border-b border-[#2a2a2a] pb-2">
+                        <span className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+                          <Brain className="h-4 w-4 text-blue-400" /> Key Profile Snapshot
+                        </span>
+                        <button onClick={() => setActiveTab("profile")} className="text-xs text-blue-400 hover:underline font-semibold">
+                          View Full Details →
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-1">
+                          <span className="text-[10px] font-semibold text-red-400">🔴 Meltdown Triggers</span>
+                          <div className="flex flex-wrap gap-1">
+                            {selectedChild.triggers && selectedChild.triggers.length > 0 ? (
+                              selectedChild.triggers.map((t, i) => (
+                                <span key={i} className="text-[10px] px-2 py-0.5 bg-red-950/60 border border-red-900/60 text-rose-300 rounded-md">
+                                  {t}
+                                </span>
+                              ))
+                            ) : (
+                              <span className="text-[10px] text-slate-500">မသတ်မှတ်ရသေးပါ</span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="space-y-1">
+                          <span className="text-[10px] font-semibold text-emerald-400">🟢 Calming Strategies</span>
+                          <div className="flex flex-wrap gap-1">
+                            {selectedChild.calmingStrategies && selectedChild.calmingStrategies.length > 0 ? (
+                              selectedChild.calmingStrategies.map((c, i) => (
+                                <span key={i} className="text-[10px] px-2 py-0.5 bg-emerald-950/60 border border-emerald-900/60 text-emerald-300 rounded-md">
+                                  {c}
+                                </span>
+                              ))
+                            ) : (
+                              <span className="text-[10px] text-slate-500">မသတ်မှတ်ရသေးပါ</span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
                     </div>
+                  </div>
+                )}
+
+                {/* ── NEW FULL AUTISM PROFILE TAB ── */}
+                {activeTab === "profile" && (
+                  <div className="space-y-6 animate-fade-in">
+                    
+                    {/* Header bar inside profile tab */}
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
+                        <Brain className="h-5 w-5 text-purple-400" />
+                        Autism & Caregiver Management Profile
+                      </h3>
+                      <button 
+                        onClick={() => openEditChildModal(selectedChild)}
+                        className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold shadow flex items-center gap-2 transition"
+                      >
+                        <Edit3 className="h-4 w-4" />
+                        <span>Profile အချက်အလက် ပြင်ဆင်ရန်</span>
+                      </button>
+                    </div>
+                    
+                    {/* Section 1: Clinical & Communication */}
+                    <div className="grid grid-cols-3 gap-4">
+                      
+                      {/* ASD Level Box */}
+                      <div className="p-5 bg-[#1e1e1e] border border-[#2e2e2e] rounded-2xl space-y-2">
+                        <span className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                          <Brain className="h-4 w-4 text-blue-400" /> Autism Severity Level
+                        </span>
+                        {selectedChild.autismLevel ? (
+                          <div>
+                            <span className={`text-lg font-bold ${
+                              selectedChild.autismLevel === 1 ? "text-blue-400" :
+                              selectedChild.autismLevel === 2 ? "text-amber-400" : "text-red-400"
+                            }`}>
+                              Level {selectedChild.autismLevel}
+                            </span>
+                            <p className="text-xs text-slate-400 mt-1">
+                              {selectedChild.autismLevel === 1 && "Support လိုအပ်မှု အနည်းငယ် (Asperger's နှင့် ဆင်တူ)"}
+                              {selectedChild.autismLevel === 2 && "Support လိုအပ်မှု သိသာထင်ရှား"}
+                              {selectedChild.autismLevel === 3 && "Support လိုအပ်မှု အလွန်များ"}
+                            </p>
+                          </div>
+                        ) : (
+                          <p className="text-xs text-slate-500">မသတ်မှတ်ရသေးပါ</p>
+                        )}
+                      </div>
+
+                      {/* Communication Level Box */}
+                      <div className="p-5 bg-[#1e1e1e] border border-[#2e2e2e] rounded-2xl space-y-2">
+                        <span className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                          <MessageSquare className="h-4 w-4 text-purple-400" /> Communication Level
+                        </span>
+                        {selectedChild.communicationLevel ? (
+                          <div>
+                            <p className="text-lg font-bold text-slate-100 capitalize">{selectedChild.communicationLevel}</p>
+                            <p className="text-xs text-slate-400 mt-1">
+                              {selectedChild.communicationLevel === "nonverbal" && "စကားမပြောနိုင် (Non-verbal)"}
+                              {selectedChild.communicationLevel === "single_word" && "တစ်လုံးချင်း ပြောဆိုနိုင်"}
+                              {selectedChild.communicationLevel === "phrase" && "စကားစုများဖြင့် ပြောဆိုနိုင်"}
+                              {selectedChild.communicationLevel === "sentence" && "ဝါကျပြည့် ပြောဆိုနိုင်"}
+                            </p>
+                          </div>
+                        ) : (
+                          <p className="text-xs text-slate-500">မသတ်မှတ်ရသေးပါ</p>
+                        )}
+                      </div>
+
+                      {/* Therapy Types Box */}
+                      <div className="p-5 bg-[#1e1e1e] border border-[#2e2e2e] rounded-2xl space-y-2">
+                        <span className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                          <Stethoscope className="h-4 w-4 text-emerald-400" /> Active Therapies
+                        </span>
+                        {selectedChild.therapyTypes && selectedChild.therapyTypes.length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {selectedChild.therapyTypes.map((t, i) => (
+                              <span key={i} className="text-xs px-2.5 py-1 bg-emerald-950/60 border border-emerald-800 text-emerald-300 rounded-lg font-medium">
+                                {t}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-xs text-slate-500">Therapy မသတ်မှတ်ရသေးပါ</p>
+                        )}
+                      </div>
+
+                    </div>
+
+                    {/* Section 2: Triggers & Calming Strategies */}
+                    <div className="grid grid-cols-2 gap-4">
+                      
+                      {/* Triggers */}
+                      <div className="p-5 bg-[#1e1e1e] border border-[#2e2e2e] rounded-2xl space-y-3">
+                        <h3 className="text-sm font-bold text-slate-200 flex items-center gap-2">
+                          <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse" />
+                          🔴 Triggers (Meltdown ဖြစ်စေသော အကြောင်းများ)
+                        </h3>
+                        {selectedChild.triggers && selectedChild.triggers.length > 0 ? (
+                          <div className="flex flex-wrap gap-2">
+                            {selectedChild.triggers.map((trig, idx) => (
+                              <span key={idx} className="px-3 py-1.5 bg-red-950/70 border border-red-800/80 text-rose-200 rounded-xl text-xs font-medium">
+                                ⚡ {trig}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-xs text-slate-500">Triggers မသတ်မှတ်ရသေးပါ</p>
+                        )}
+                      </div>
+
+                      {/* Calming Strategies */}
+                      <div className="p-5 bg-[#1e1e1e] border border-[#2e2e2e] rounded-2xl space-y-3">
+                        <h3 className="text-sm font-bold text-slate-200 flex items-center gap-2">
+                          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                          🟢 Calming Strategies (ငြိမ်သက်စေသော နည်းလမ်းများ)
+                        </h3>
+                        {selectedChild.calmingStrategies && selectedChild.calmingStrategies.length > 0 ? (
+                          <div className="flex flex-wrap gap-2">
+                            {selectedChild.calmingStrategies.map((calm, idx) => (
+                              <span key={idx} className="px-3 py-1.5 bg-emerald-950/70 border border-emerald-800/80 text-emerald-200 rounded-xl text-xs font-medium">
+                                🌿 {calm}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-xs text-slate-500">Calming Strategies မသတ်မှတ်ရသေးပါ</p>
+                        )}
+                      </div>
+
+                    </div>
+
+                    {/* Section 3: Likes & Dislikes */}
+                    <div className="grid grid-cols-2 gap-4">
+                      
+                      {/* Likes */}
+                      <div className="p-5 bg-[#1e1e1e] border border-[#2e2e2e] rounded-2xl space-y-3">
+                        <h3 className="text-sm font-bold text-slate-200 flex items-center gap-2">
+                          💛 Likes (ကြိုက်နှစ်သက်သောများ)
+                        </h3>
+                        {selectedChild.likes && selectedChild.likes.length > 0 ? (
+                          <div className="flex flex-wrap gap-2">
+                            {selectedChild.likes.map((like, idx) => (
+                              <span key={idx} className="px-3 py-1 bg-amber-950/70 border border-amber-800/80 text-amber-200 rounded-xl text-xs font-medium">
+                                ⭐ {like}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-xs text-slate-500">မသတ်မှတ်ရသေးပါ</p>
+                        )}
+                      </div>
+
+                      {/* Dislikes */}
+                      <div className="p-5 bg-[#1e1e1e] border border-[#2e2e2e] rounded-2xl space-y-3">
+                        <h3 className="text-sm font-bold text-slate-200 flex items-center gap-2">
+                          ⚫ Dislikes (မကြိုက်သောများ)
+                        </h3>
+                        {selectedChild.dislikes && selectedChild.dislikes.length > 0 ? (
+                          <div className="flex flex-wrap gap-2">
+                            {selectedChild.dislikes.map((dislike, idx) => (
+                              <span key={idx} className="px-3 py-1 bg-[#282828] border border-[#383838] text-slate-300 rounded-xl text-xs font-medium">
+                                ✖ {dislike}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-xs text-slate-500">မသတ်မှတ်ရသေးပါ</p>
+                        )}
+                      </div>
+
+                    </div>
+
+                    {/* Section 4: Medical, Emergency & Notes */}
+                    <div className="grid grid-cols-3 gap-4">
+                      
+                      {/* Medical & Allergies */}
+                      <div className="p-5 bg-[#1e1e1e] border border-[#2e2e2e] rounded-2xl space-y-3">
+                        <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                          <Pill className="h-4 w-4 text-rose-400" /> Medications & Allergies
+                        </h3>
+                        <div className="space-y-2">
+                          <div>
+                            <span className="text-[10px] font-semibold text-slate-400">Medications:</span>
+                            {selectedChild.medications && selectedChild.medications.length > 0 ? (
+                              <div className="flex flex-wrap gap-1 mt-1">
+                                {selectedChild.medications.map((m, i) => (
+                                  <span key={i} className="text-[10px] px-2 py-0.5 bg-blue-950/60 border border-blue-900 text-blue-300 rounded-md">💊 {m}</span>
+                                ))}
+                              </div>
+                            ) : <p className="text-[11px] text-slate-500">မရှိပါ</p>}
+                          </div>
+                          <div>
+                            <span className="text-[10px] font-semibold text-slate-400">Allergies:</span>
+                            {selectedChild.allergies && selectedChild.allergies.length > 0 ? (
+                              <div className="flex flex-wrap gap-1 mt-1">
+                                {selectedChild.allergies.map((a, i) => (
+                                  <span key={i} className="text-[10px] px-2 py-0.5 bg-red-950/60 border border-red-900 text-rose-300 rounded-md">⚠️ {a}</span>
+                                ))}
+                              </div>
+                            ) : <p className="text-[11px] text-slate-500">မရှိပါ</p>}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Emergency Contact */}
+                      <div className="p-5 bg-[#1e1e1e] border border-[#2e2e2e] rounded-2xl space-y-3">
+                        <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                          <PhoneCall className="h-4 w-4 text-emerald-400" /> Emergency Contact
+                        </h3>
+                        {selectedChild.emergencyContact ? (
+                          <div className="space-y-1 text-xs">
+                            <p className="font-bold text-slate-100">{selectedChild.emergencyContact.name} ({selectedChild.emergencyContact.relation})</p>
+                            <p className="text-emerald-400 font-mono text-sm">{selectedChild.emergencyContact.phone}</p>
+                          </div>
+                        ) : (
+                          <p className="text-xs text-slate-500">အရေးပေါ်ဖုန်း မသတ်မှတ်ရသေးပါ</p>
+                        )}
+                      </div>
+
+                      {/* Notes */}
+                      <div className="p-5 bg-[#1e1e1e] border border-[#2e2e2e] rounded-2xl space-y-3">
+                        <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                          <FileText className="h-4 w-4 text-amber-400" /> Caregiver Notes
+                        </h3>
+                        {selectedChild.notes ? (
+                          <p className="text-xs text-slate-300 italic bg-[#151515] p-3 rounded-xl border border-[#2a2a2a] leading-relaxed">
+                            "{selectedChild.notes}"
+                          </p>
+                        ) : (
+                          <p className="text-xs text-slate-500">မှတ်ချက် မရှိပါ</p>
+                        )}
+                      </div>
+
+                    </div>
+
                   </div>
                 )}
 
@@ -529,7 +1526,154 @@ export default function CaregiverPortal() {
           </div>
         )}
 
+        {/* SCREEN 4: THERAPEUTIC GAMES CONTROL (DEDICATED SECTION) */}
+        {mainNav === "games" && (
+          <div className="space-y-6 max-w-5xl animate-fade-in">
+            <div className="flex items-center justify-between border-b border-[#2e2e2e] pb-4">
+              <div>
+                <h1 className="text-xl font-bold text-slate-100 flex items-center gap-2">
+                  <Brain className="h-6 w-6 text-purple-400" />
+                  Therapeutic Games Controls (ဂိမ်းအလိုက် ဖွင့်/ပိတ် ထိန်းချုပ်ရန်)
+                </h1>
+                <p className="text-xs text-slate-400 mt-1">
+                  ကလေးတစ်ဦးချင်းစီအတွက် ခွင့်ပြုထားသော Therapeutic Games များကို သီးခြား ON/OFF ပြုလုပ်နိုင်ပါသည်။
+                </p>
+              </div>
+            </div>
+
+            {/* Child Selector Pills */}
+            {children.length > 0 ? (
+              <div className="space-y-6">
+                <div className="flex items-center gap-3">
+                  <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">ကလေး ရွေးချယ်ပါ:</span>
+                  <div className="flex flex-wrap gap-2">
+                    {children.map(c => (
+                      <button
+                        key={c.id}
+                        onClick={() => setSelectedChildId(c.id)}
+                        className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 border ${
+                          selectedChildId === c.id || (!selectedChildId && children[0]?.id === c.id)
+                            ? "bg-blue-600 border-blue-500 text-white shadow-lg"
+                            : "bg-[#1e1e1e] border-[#2e2e2e] text-slate-400 hover:text-slate-200"
+                        }`}
+                      >
+                        <User className="h-3.5 w-3.5" />
+                        <span>{c.name} (အသက် {c.age})</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Active Child's Games Toggle Cards */}
+                {(() => {
+                  const targetChild = children.find(c => c.id === selectedChildId) || children[0];
+                  if (!targetChild) return null;
+
+                  const currentAllowed = targetChild.allowedGames || ["air_drumming", "air_drawing", "music_tiles", "memory_match", "breathing"];
+
+                  const toggleGameAccess = async (gameId: string) => {
+                    const isEnabled = currentAllowed.includes(gameId);
+                    const newAllowed = isEnabled
+                      ? currentAllowed.filter(g => g !== gameId)
+                      : [...currentAllowed, gameId];
+
+                    // Local state update
+                    setChildren(prev => prev.map(c => c.id === targetChild.id ? { ...c, allowedGames: newAllowed } : c));
+
+                    // Backend DB sync
+                    const token = localStorage.getItem("teacher_token");
+                    if (token) {
+                      try {
+                        await fetch(`http://localhost:4001/api/caregiver/child/${targetChild.id}`, {
+                          method: "PUT",
+                          headers: {
+                            "Content-Type": "application/json",
+                            Authorization: `Bearer ${token}`
+                          },
+                          body: JSON.stringify({ allowedGames: newAllowed })
+                        });
+                      } catch (err) {
+                        console.error("Error updating allowedGames:", err);
+                      }
+                    }
+                  };
+
+                  const GAMES_LIST = [
+                    { id: "air_drumming", name: "🥁 Air Drumming Stage", desc: "WebCam Vision AI 6-instrument air drumming", icon: "🥁", category: "Motor & Rhythm" },
+                    { id: "air_drawing", name: "🎨 Air Drawing & Vision AI", desc: "Google Gemini Vision AI tremor & drawing OCR", icon: "🎨", category: "Cognitive & Art" },
+                    { id: "music_tiles", name: "🎵 Sensory Music Tiles", desc: "Interactive high-frequency piano visualizer tiles", icon: "🎵", category: "Auditory Calm" },
+                    { id: "memory_match", name: "🧩 Sensory Memory Match", desc: "Visual memory paired cards with audio feedback", icon: "🧩", category: "Memory & Focus" },
+                    { id: "breathing", name: "🫁 4-7-8 Breathing Bubble", desc: "Expanding soothing bubble for anxiety relief", icon: "🫁", category: "Meltdown Relief" }
+                  ];
+
+                  return (
+                    <div className="space-y-4 animate-fade-in">
+                      <div className="p-4 bg-[#181818] border border-[#2e2e2e] rounded-2xl flex items-center justify-between">
+                        <div>
+                          <h3 className="text-sm font-bold text-slate-200">
+                            {targetChild.name} ၏ Games Access Controls
+                          </h3>
+                          <p className="text-xs text-slate-400">
+                            {currentAllowed.length} of {GAMES_LIST.length} Games Currently Enabled (ဖွင့်လှစ်ထားပါသည်)
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {GAMES_LIST.map(game => {
+                          const isAllowed = currentAllowed.includes(game.id);
+                          return (
+                            <div
+                              key={game.id}
+                              className={`p-5 rounded-2xl border transition flex items-start justify-between gap-4 ${
+                                isAllowed
+                                  ? "bg-[#1e1e1e] border-blue-500/40 shadow-md"
+                                  : "bg-[#161616] border-[#282828] opacity-60"
+                              }`}
+                            >
+                              <div className="space-y-1.5 flex-1">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-xl">{game.icon}</span>
+                                  <h4 className="text-sm font-bold text-slate-100">{game.name}</h4>
+                                </div>
+                                <p className="text-xs text-slate-400 leading-relaxed">{game.desc}</p>
+                                <span className="inline-block text-[10px] px-2 py-0.5 bg-[#262626] border border-[#383838] rounded-md text-slate-300 font-semibold">
+                                  {game.category}
+                                </span>
+                              </div>
+
+                              <div className="flex flex-col items-end gap-2 flex-shrink-0">
+                                <label className="relative inline-flex items-center cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={isAllowed}
+                                    onChange={() => toggleGameAccess(game.id)}
+                                    className="sr-only peer"
+                                  />
+                                  <div className="w-11 h-6 bg-[#333333] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                                </label>
+                                <span className={`text-[10px] font-bold ${isAllowed ? "text-emerald-400" : "text-slate-500"}`}>
+                                  {isAllowed ? "ON (ဖွင့်ထား)" : "OFF (ပိတ်ထား)"}
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+            ) : (
+              <div className="p-8 text-center bg-[#1e1e1e] border border-[#2e2e2e] rounded-2xl text-slate-400 text-xs">
+                ကလေး Profile မရှိသေးပါ။ ကျေးဇူးပြု၍ ကလေးအကောင့်အသစ် ဖန်တီးပါ။
+              </div>
+            )}
+          </div>
+        )}
+
       </main>
+      </div>
 
       {/* 3. ADD MEDIA MODAL FORM */}
       {isAddMediaOpen && (
@@ -619,6 +1763,7 @@ export default function CaregiverPortal() {
           </div>
         </div>
       )}
+
 
     </div>
   );

@@ -52,27 +52,8 @@ function adaptClipToScene(clip: THREE.AnimationClip, scene: THREE.Object3D): THR
 
     if (propertyName === "scale") return;
 
-    const isHips = targetName.toLowerCase().includes("hips");
-    if ((propertyName === "position" || propertyName === "translation") && !isHips) {
-      return;
-    }
-
-    // 3. Lock Avatar 100% strictly centered: Zero out horizontal X and Z root displacement
-    if (isHips && (propertyName === "position" || propertyName === "translation")) {
-      const posTrack = track.clone() as THREE.VectorKeyframeTrack;
-      const values = posTrack.values;
-      
-      for (let i = 0; i < values.length; i += 3) {
-        values[i] = 0;     // Lock X to center (prevent left/right drift)
-        values[i + 2] = 0; // Lock Z to center (prevent forward/backward drift)
-
-        // Scale Y down if in centimeters (keeps vertical jumping/bobbing)
-        if (Math.abs(values[i + 1]) > 10.0) {
-          values[i + 1] *= 0.01;
-        }
-      }
-      posTrack.name = `${targetName}.${propertyName}`;
-      adaptedTracks.push(posTrack);
+    // Do NOT apply position/translation tracks so avatar root never drops down or shifts off-screen
+    if (propertyName === "position" || propertyName === "translation") {
       return;
     }
 

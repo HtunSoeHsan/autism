@@ -390,25 +390,227 @@ app.get("/api/caregiver/children", authenticate, async (req: any, res) => {
 });
 
 app.post("/api/caregiver/child", authenticate, async (req: any, res) => {
-  const { name, age, sensoryPreferences } = req.body;
+  const {
+    name, username, password, age, sensoryPreferences,
+    autismLevel, communicationLevel, triggers, calmingStrategies,
+    likes, dislikes, medications, allergies, therapyTypes,
+    emergencyContact, notes
+  } = req.body;
   if (!name || !age) return res.status(400).json({ error: "Missing child name or age" });
   try {
+    let passwordHash: string | undefined;
+    if (username) {
+      const existing = await prisma.child.findUnique({ where: { username } });
+      if (existing) {
+        return res.status(400).json({ error: "Username already taken" });
+      }
+      if (password) {
+        passwordHash = hashPassword(password);
+      }
+    }
+
     const child = await prisma.child.create({
       data: {
         parentId: req.userId,
         name,
+        username: username || null,
+        passwordHash: passwordHash || null,
         age: parseInt(age) || 7,
         sensoryPreferences: sensoryPreferences || {
           soundSensitivity: "medium",
           colorPreference: "cool",
           avatarType: "bear",
           interests: []
-        }
+        },
+        autismLevel: autismLevel ? parseInt(autismLevel) : null,
+        communicationLevel: communicationLevel || null,
+        triggers: Array.isArray(triggers) ? triggers : [],
+        calmingStrategies: Array.isArray(calmingStrategies) ? calmingStrategies : [],
+        likes: Array.isArray(likes) ? likes : [],
+        dislikes: Array.isArray(dislikes) ? dislikes : [],
+        medications: Array.isArray(medications) ? medications : [],
+        allergies: Array.isArray(allergies) ? allergies : [],
+        therapyTypes: Array.isArray(therapyTypes) ? therapyTypes : [],
+        emergencyContact: emergencyContact || null,
+        notes: notes || null
       }
     });
     res.json({ success: true, child });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Update child profile
+app.put("/api/caregiver/child/:id", authenticate, async (req: any, res) => {
+  const { id } = req.params;
+  const {
+    name, age, sensoryPreferences,
+    autismLevel, communicationLevel, triggers, calmingStrategies,
+    likes, dislikes, medications, allergies, therapyTypes,
+    emergencyContact, notes, allowedGames, dailyTimeLimit, bedtimeLock
+  } = req.body;
+  try {
+    const existing = await prisma.child.findUnique({ where: { id } });
+    if (!existing || existing.parentId !== req.userId) {
+      return res.status(404).json({ error: "Child not found or unauthorized" });
+    }
+    const child = await prisma.child.update({
+      where: { id },
+      data: {
+        ...(name && { name }),
+        ...(age && { age: parseInt(age) }),
+        ...(sensoryPreferences && { sensoryPreferences }),
+        ...(autismLevel !== undefined && { autismLevel: autismLevel ? parseInt(autismLevel) : null }),
+        ...(communicationLevel !== undefined && { communicationLevel }),
+        ...(Array.isArray(triggers) && { triggers }),
+        ...(Array.isArray(calmingStrategies) && { calmingStrategies }),
+        ...(Array.isArray(likes) && { likes }),
+        ...(Array.isArray(dislikes) && { dislikes }),
+        ...(Array.isArray(medications) && { medications }),
+        ...(Array.isArray(allergies) && { allergies }),
+        ...(Array.isArray(therapyTypes) && { therapyTypes }),
+        ...(emergencyContact !== undefined && { emergencyContact }),
+        ...(notes !== undefined && { notes }),
+        ...(Array.isArray(allowedGames) && { allowedGames }),
+        ...(dailyTimeLimit !== undefined && { dailyTimeLimit: dailyTimeLimit ? parseInt(dailyTimeLimit) : null }),
+        ...(bedtimeLock !== undefined && { bedtimeLock: Boolean(bedtimeLock) })
+      }
+    });
+    res.json({ success: true, child });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// --- REAL CAREGIVER MEDIA ITEM API ENDPOINTS ---
+app.get("/api/caregiver/media", authenticate, async (req: any, res) => {
+  try {
+    const items = await prisma.mediaItem.findMany({
+      orderBy: { createdAt: "desc" }
+    });
+
+    // Attach assigned child name dynamically
+    const children = await prisma.child.findMany({ where: { parentId: req.userId } });
+    const formattedItems = items.map((item) => {
+      let assignedChildName = "အားလုံး";
+      if (item.isPersonalized && item.assignedChildId) {
+        const matchedChild = children.find(c => c.id === item.assignedChildId);
+        assignedChildName = matchedChild ? `${matchedChild.name} ချည်း` : "သီးသန့်";
+      }
+      return {
+        ...item,
+        assignedChildName,
+        sensoryTag: Array.isArray(item.sensoryTags) && item.sensoryTags.length > 0 ? (item.sensoryTags as string[])[0] : "—"
+      };
+    });
+
+    res.json({ success: true, media: formattedItems });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+app.post("/api/caregiver/media", authenticate, async (req: any, res) => {
+  const { title, sensoryTag, isPersonalized, assignedChildId } = req.body;
+  try {
+    const newItem = await prisma.mediaItem.create({
+      data: {
+        title,
+        modality: "custom",
+        sensoryTags: [sensoryTag || "—"],
+        isPersonalized: Boolean(isPersonalized),
+        assignedChildId: isPersonalized ? assignedChildId : null,
+        isEnabled: true
+      }
+    });
+    res.json({ success: true, item: newItem });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+app.patch("/api/caregiver/media/:id/toggle", authenticate, async (req: any, res) => {
+  const { id } = req.params;
+  try {
+    const existing = await prisma.mediaItem.findUnique({ where: { id } });
+    if (!existing) return res.status(404).json({ error: "Media item not found" });
+
+    const updated = await prisma.mediaItem.update({
+      where: { id },
+      data: { isEnabled: !existing.isEnabled }
+    });
+    res.json({ success: true, item: updated });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// GET Child Controls & Caregiver Assigned Media for Child View
+app.get("/api/child/controls/:id", async (req, res) => {
+  const { id } = req.params;
+  try {
+    const child = await prisma.child.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        name: true,
+        age: true,
+        autismLevel: true,
+        communicationLevel: true,
+        allowedGames: true,
+        dailyTimeLimit: true,
+        bedtimeLock: true,
+        calmingStrategies: true,
+        triggers: true
+      }
+    });
+
+    if (!child) {
+      return res.status(404).json({ error: "Child profile not found" });
+    }
+
+    res.json({ success: true, controls: child });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// --- CHILD USERNAME & PASSWORD LOGIN API ---
+app.post("/api/child/login", async (req, res) => {
+  const { username, password } = req.body;
+  if (!username || !password) {
+    return res.status(400).json({ error: "Missing username or password" });
+  }
+
+  try {
+    const child = await prisma.child.findUnique({ where: { username } });
+    if (!child || !child.passwordHash || !verifyPassword(password, child.passwordHash)) {
+      return res.status(401).json({ error: "Invalid username or password" });
+    }
+
+    const token = generateToken(child.id);
+    res.json({
+      success: true,
+      token,
+      child: {
+        id: child.id,
+        name: child.name,
+        age: child.age,
+        autismLevel: child.autismLevel,
+        communicationLevel: child.communicationLevel,
+        triggers: child.triggers,
+        calmingStrategies: child.calmingStrategies,
+        likes: child.likes,
+        dislikes: child.dislikes,
+        allowedGames: child.allowedGames,
+        dailyTimeLimit: child.dailyTimeLimit,
+        bedtimeLock: child.bedtimeLock,
+        sensoryPreferences: child.sensoryPreferences
+      }
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
   }
 });
 
@@ -993,11 +1195,30 @@ app.post("/api/admin/model-config", async (req, res) => {
 // Get active avatars for child selection screen
 app.get("/api/avatars", async (req, res) => {
   try {
-    const avatars = await prisma.avatar.findMany({
+    let avatars = await prisma.avatar.findMany({
       where: { isActive: true },
       orderBy: { createdAt: "asc" },
       select: { id: true, name: true, thumbnailUrl: true, modelUrl: true, rigType: true }
     });
+
+    if (avatars.length === 0) {
+      await prisma.avatar.createMany({
+        data: [
+          { name: "Harmony Boy", modelUrl: "/models/avatar.glb", isActive: true },
+          { name: "Harmony Girl (Michelle)", modelUrl: "/models/michelle.glb", isActive: true },
+          { name: "Cute Robot Companion", modelUrl: "/models/robot.glb", isActive: true },
+          { name: "Anime Character", modelUrl: "/models/rp_posed_00178_29.glb", isActive: true },
+          { name: "HSH Hero Avatar", modelUrl: "/animations/hsh.glb", isActive: true },
+        ]
+      });
+
+      avatars = await prisma.avatar.findMany({
+        where: { isActive: true },
+        orderBy: { createdAt: "asc" },
+        select: { id: true, name: true, thumbnailUrl: true, modelUrl: true, rigType: true }
+      });
+    }
+
     res.json(avatars);
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -1036,10 +1257,27 @@ app.get("/api/children/:id/avatar", async (req, res) => {
 // Get animations list (for frontend to know available animations)
 app.get("/api/animations", async (req, res) => {
   try {
-    const animations = await prisma.animation.findMany({
+    let animations = await prisma.animation.findMany({
       where: { isActive: true },
       select: { id: true, name: true, emotion: true, intensity: true, isDefault: true, tags: true, glbUrl: true }
     });
+
+    if (animations.length === 0) {
+      await prisma.animation.createMany({
+        data: [
+          { name: "idle", emotion: "Neutral", glbUrl: "/animations/standingidle.glb", isDefault: true, isActive: true },
+          { name: "sillydancing", emotion: "Happy", glbUrl: "/animations/sillydancing.glb", isDefault: false, isActive: true },
+          { name: "salute", emotion: "Respect", glbUrl: "/models/salute.glb", isDefault: false, isActive: true },
+          { name: "taunt", emotion: "Excited", glbUrl: "/animations/taunt.glb", isDefault: false, isActive: true },
+        ]
+      });
+
+      animations = await prisma.animation.findMany({
+        where: { isActive: true },
+        select: { id: true, name: true, emotion: true, intensity: true, isDefault: true, tags: true, glbUrl: true }
+      });
+    }
+
     res.json(animations);
   } catch (err: any) {
     res.status(500).json({ error: err.message });

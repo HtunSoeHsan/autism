@@ -9,21 +9,24 @@ interface CanvasProps {
   canvasElementRef?: React.RefObject<HTMLCanvasElement | null>;
   onAnalyzeDrawing?: () => void;
   isAnalyzingDrawing?: boolean;
+  onOpenAvatarModal?: () => void;
 }
 
 export const Canvas: React.FC<CanvasProps> = ({
   onStrokeUpdate,
-  strokeColor = "#5dade2",
+  strokeColor = "#38bdf8",
   lineWidth = 6,
   canvasElementRef,
   onAnalyzeDrawing,
-  isAnalyzingDrawing
+  isAnalyzingDrawing,
+  onOpenAvatarModal
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const internalCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const canvasRef = canvasElementRef || internalCanvasRef;
   const strokeHistoryRef = useRef<{ x: number; y: number }[]>([]);
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
+  const missingFramesRef = useRef<number>(0);
   
   const [loading, setLoading] = useState(true);
   const [cameraActive, setCameraActive] = useState(false);
@@ -106,6 +109,24 @@ export const Canvas: React.FC<CanvasProps> = ({
   useEffect(() => {
     lineWidthRef.current = lineWidth;
   }, [lineWidth]);
+
+  const drawLine = (ctx: CanvasRenderingContext2D, from: { x: number; y: number }, to: { x: number; y: number }) => {
+    ctx.strokeStyle = strokeColorRef.current;
+    ctx.lineWidth = lineWidthRef.current;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(to.x, to.y);
+    ctx.stroke();
+  };
+
+  const drawPoint = (ctx: CanvasRenderingContext2D, point: { x: number; y: number }) => {
+    ctx.fillStyle = strokeColorRef.current;
+    ctx.beginPath();
+    ctx.arc(point.x, point.y, lineWidthRef.current / 2, 0, 2 * Math.PI);
+    ctx.fill();
+  };
 
   useEffect(() => {
     // 1. Load MediaPipe Hand tracking scripts from CDN
@@ -201,77 +222,83 @@ export const Canvas: React.FC<CanvasProps> = ({
         });
     };
 
-    const drawLine = (ctx: CanvasRenderingContext2D, from: { x: number; y: number }, to: { x: number; y: number }) => {
-      ctx.strokeStyle = strokeColorRef.current;
-      ctx.lineWidth = lineWidthRef.current;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(from.x, from.y);
-      ctx.lineTo(to.x, to.y);
-      ctx.stroke();
-    };
-
-    const drawPoint = (ctx: CanvasRenderingContext2D, point: { x: number; y: number }) => {
-      ctx.fillStyle = strokeColorRef.current;
-      ctx.beginPath();
-      ctx.arc(point.x, point.y, lineWidthRef.current / 2, 0, 2 * Math.PI);
-      ctx.fill();
-    };
-
     const onHandResults = (results: any) => {
       if (!active || !canvasRef.current || !videoRef.current) return;
       const canvas = canvasRef.current;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
-
-
-      // Check if hand is detected
       if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+        missingFramesRef.current = 0;
         const landmarks = results.multiHandLandmarks[0];
-        // Index Finger Tip is Landmark 8, Thumb Tip is Landmark 4
         const indexTip = landmarks[8];
+        const indexMcp = landmarks[5];
+        const middleTip = landmarks[12];
+        const middleMcp = landmarks[9];
+        const ringTip = landmarks[16];
+        const ringMcp = landmarks[13];
+        const pinkyTip = landmarks[20];
+        const pinkyMcp = landmarks[17];
         const thumbTip = landmarks[4];
-        
-        // Calculate Euclidean distance between Thumb Tip and Index Tip
+
+        // 1. Open Palm Gesture (လက်ဝါးဖြန့်ပြပါက စုတ်ချက်ရပ်ပါမည် - Pen Up / Pause Stroke)
+        const isOpenPalm = 
+          indexTip.y < indexMcp.y &&
+          middleTip.y < middleMcp.y &&
+          ringTip.y < ringMcp.y &&
+          pinkyTip.y < pinkyMcp.y;
+
+        if (isOpenPalm) {
+          lastPointRef.current = null;
+          if (isPinchingRef.current) {
+            isPinchingRef.current = false;
+            setIsPinching(false);
+          }
+          return;
+        }
+
+        // 2. Index Finger Pointing or Pinch Drawing (လက်ညှိုး ၁ ချောင်းထောင်၍ စာဆွဲပါ)
+        const isIndexPointed = indexTip.y < indexMcp.y;
         const distance = Math.sqrt(
           Math.pow(indexTip.x - thumbTip.x, 2) +
           Math.pow(indexTip.y - thumbTip.y, 2)
         );
 
-        // Standard threshold for pinch detection is ~0.08
-        const isDrawingPinch = distance < 0.08;
-
-        // Update state optimized (only on change)
-        if (isDrawingPinch !== isPinchingRef.current) {
-          isPinchingRef.current = isDrawingPinch;
-          setIsPinching(isDrawingPinch);
+        // Hysteresis: Enter draw < 0.15 or Index Pointed, Exit draw > 0.22 & Not Pointed
+        let currentPinchState = isPinchingRef.current;
+        if (!currentPinchState && (distance < 0.15 || isIndexPointed)) {
+          currentPinchState = true;
+        } else if (currentPinchState && distance > 0.22 && !isIndexPointed) {
+          currentPinchState = false;
         }
 
-        // Mirror horizontally because webcam is mirrored
+        if (currentPinchState !== isPinchingRef.current) {
+          isPinchingRef.current = currentPinchState;
+          setIsPinching(currentPinchState);
+        }
+
         const rawX = (1 - indexTip.x) * canvas.width;
         const rawY = indexTip.y * canvas.height;
 
-        // Apply exponential smoothing
+        const smoothAlpha = 0.45;
         let smoothX = rawX;
         let smoothY = rawY;
         if (lastPointRef.current) {
-          smoothX = lastPointRef.current.x + alpha * (rawX - lastPointRef.current.x);
-          smoothY = lastPointRef.current.y + alpha * (rawY - lastPointRef.current.y);
+          smoothX = lastPointRef.current.x + smoothAlpha * (rawX - lastPointRef.current.x);
+          smoothY = lastPointRef.current.y + smoothAlpha * (rawY - lastPointRef.current.y);
         }
 
         const point = { x: smoothX, y: smoothY };
 
-        if (isDrawingPinch) {
+        if (currentPinchState) {
           if (lastPointRef.current) {
             drawLine(ctx, lastPointRef.current, point);
           } else {
             drawPoint(ctx, point);
           }
           
-          // Store stroke details
           strokeHistoryRef.current.push(point);
-          if (strokeHistoryRef.current.length > 30) {
+          if (strokeHistoryRef.current.length > 50) {
             strokeHistoryRef.current.shift();
           }
 
@@ -281,15 +308,16 @@ export const Canvas: React.FC<CanvasProps> = ({
 
           lastPointRef.current = point;
         } else {
-          // Lifted the pen - stop drawing line segment
           lastPointRef.current = null;
         }
       } else {
-        // Reset last drawing point if no hands are visible
-        lastPointRef.current = null;
-        if (isPinchingRef.current) {
-          isPinchingRef.current = false;
-          setIsPinching(false);
+        missingFramesRef.current += 1;
+        if (missingFramesRef.current > 5) {
+          lastPointRef.current = null;
+          if (isPinchingRef.current) {
+            isPinchingRef.current = false;
+            setIsPinching(false);
+          }
         }
       }
     };
@@ -299,18 +327,10 @@ export const Canvas: React.FC<CanvasProps> = ({
     return () => {
       active = false;
       if (camera) {
-        try {
-          camera.stop();
-        } catch (e) {
-          console.warn("Error stopping camera:", e);
-        }
+        try { camera.stop(); } catch (e) {}
       }
       if (hands) {
-        try {
-          hands.close();
-        } catch (e) {
-          console.warn("Error closing hands:", e);
-        }
+        try { hands.close(); } catch (e) {}
       }
     };
   }, []);
@@ -325,9 +345,9 @@ export const Canvas: React.FC<CanvasProps> = ({
     }
   };
 
-  // Fallback drawing handlers (mouse & touch)
+  // Fallback drawing handlers (mouse & touch) - ALWAYS ENABLED FOR SCREEN TOUCH / MOUSE DRAWING
   const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (!fallbackMode || !canvasRef.current) return;
+    if (!canvasRef.current) return;
     const rect = canvasRef.current.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
@@ -337,7 +357,7 @@ export const Canvas: React.FC<CanvasProps> = ({
   };
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (!fallbackMode || !isDrawing || !canvasRef.current || !lastPointRef.current) return;
+    if (!isDrawing || !canvasRef.current || !lastPointRef.current) return;
     const ctx = canvasRef.current.getContext("2d");
     if (!ctx) return;
 
@@ -345,18 +365,12 @@ export const Canvas: React.FC<CanvasProps> = ({
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
 
-    ctx.strokeStyle = strokeColor;
-    ctx.lineWidth = lineWidth;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(lastPointRef.current.x, lastPointRef.current.y);
-    ctx.lineTo(x, y);
-    ctx.stroke();
+    drawLine(ctx, lastPointRef.current, { x, y });
 
     const point = { x, y };
     strokeHistoryRef.current.push(point);
-    if (onStrokeUpdate) {
-      onStrokeUpdate(strokeHistoryRef.current);
+    if (onStrokeUpdateRef.current) {
+      onStrokeUpdateRef.current(strokeHistoryRef.current);
     }
     lastPointRef.current = point;
   };
@@ -424,20 +438,20 @@ export const Canvas: React.FC<CanvasProps> = ({
           width: "100%",
           height: "100%",
           zIndex: 2,
-          cursor: fallbackMode ? "crosshair" : "default"
+          cursor: "crosshair"
         }}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onTouchStart={(e) => {
-          if (!fallbackMode || !canvasRef.current) return;
+          if (!canvasRef.current) return;
           const touch = e.touches[0];
           const rect = canvasRef.current.getBoundingClientRect();
           setIsDrawing(true);
           lastPointRef.current = { x: touch.clientX - rect.left, y: touch.clientY - rect.top };
         }}
         onTouchMove={(e) => {
-          if (!fallbackMode || !isDrawing || !canvasRef.current || !lastPointRef.current) return;
+          if (!isDrawing || !canvasRef.current || !lastPointRef.current) return;
           const ctx = canvasRef.current.getContext("2d");
           if (!ctx) return;
           const touch = e.touches[0];
@@ -445,17 +459,11 @@ export const Canvas: React.FC<CanvasProps> = ({
           const x = touch.clientX - rect.left;
           const y = touch.clientY - rect.top;
 
-          ctx.strokeStyle = strokeColor;
-          ctx.lineWidth = lineWidth;
-          ctx.lineCap = "round";
-          ctx.beginPath();
-          ctx.moveTo(lastPointRef.current.x, lastPointRef.current.y);
-          ctx.lineTo(x, y);
-          ctx.stroke();
+          drawLine(ctx, lastPointRef.current, { x, y });
 
           const point = { x, y };
           strokeHistoryRef.current.push(point);
-          if (onStrokeUpdate) onStrokeUpdate(strokeHistoryRef.current);
+          if (onStrokeUpdateRef.current) onStrokeUpdateRef.current(strokeHistoryRef.current);
           lastPointRef.current = point;
         }}
         onTouchEnd={handleMouseUp}
@@ -473,130 +481,159 @@ export const Canvas: React.FC<CanvasProps> = ({
         alignItems: "center",
         pointerEvents: "none"
       }}>
-        {/* Left: Status Pill */}
+        {/* Left: Burmese Instruction Title Pill */}
         <div style={{
-          background: "rgba(255, 255, 255, 0.85)",
+          background: "rgba(15, 23, 42, 0.85)",
           backdropFilter: "blur(12px)",
-          border: "1px solid rgba(255, 255, 255, 0.5)",
+          border: "1px solid rgba(255, 255, 255, 0.15)",
           borderRadius: "50px",
-          padding: "0.6rem 1.2rem",
+          padding: "0.5rem 1.2rem",
           display: "flex",
           alignItems: "center",
           gap: "0.5rem",
-          boxShadow: "0 8px 32px rgba(0, 0, 0, 0.08)",
+          boxShadow: "0 8px 32px rgba(0, 0, 0, 0.3)",
           pointerEvents: "auto"
         }}>
-          <span style={{
-            width: "8px",
-            height: "8px",
-            borderRadius: "50%",
-            background: loading ? "#f1c40f" : (fallbackMode ? "#95a5a6" : (isPinching ? "#2ecc71" : "#3498db")),
-            display: "inline-block",
-            animation: isPinching ? "pulse 1.5s infinite" : "none"
-          }}></span>
-          <span style={{ fontSize: "0.85rem", fontWeight: "bold", color: "var(--text-main)" }}>
-            {loading ? "🔄 Loading Camera..." : 
-             fallbackMode ? "✏️ Draw Mode: Finger / Mouse" : 
-             cameraActive ? (
-               isPinching ? "✍️ Drawing (Index + Thumb)" : "👋 Hovering (Pinch to Draw)"
-             ) : "⚠️ Camera check"}
+          <span style={{ fontSize: "0.85rem", fontWeight: "bold", color: "#38bdf8" }}>
+            ✨ AI Air Drawing (လက်ညှိုး ၁ ချောင်းထောင်၍ စာဆွဲပါ။ လက်ဝါးဖြန့်ပြပါက စုတ်ချက်ရပ်ပါမည်)
           </span>
         </div>
 
-        {/* Right: Quick Action Buttons */}
+        {/* Right: Quick Action Buttons (🧹 ဖျက်ရှင်းမည်) */}
         <div style={{
           display: "flex",
-          gap: "0.75rem",
+          gap: "0.5rem",
           pointerEvents: "auto"
         }}>
-          {/* Clear Canvas */}
           <button 
             onClick={clearCanvas} 
-            className="btn" 
             style={{ 
-              background: "rgba(231, 76, 60, 0.9)",
-              color: "white", 
-              padding: "0.6rem 1.2rem", 
-              fontSize: "0.85rem",
+              background: "rgba(30, 41, 59, 0.85)",
+              color: "#fde047",
+              border: "1px solid rgba(253, 224, 71, 0.3)",
+              padding: "0.5rem 1rem", 
+              fontSize: "0.8rem",
               borderRadius: "50px",
-              boxShadow: "0 8px 32px rgba(231, 76, 60, 0.2)",
+              cursor: "pointer",
+              fontWeight: "bold",
               display: "flex",
               alignItems: "center",
               gap: "0.4rem",
-              border: "none",
-              cursor: "pointer",
-              fontWeight: "bold",
               transition: "transform 0.2s"
             }}
             onMouseOver={(e) => e.currentTarget.style.transform = "scale(1.05)"}
             onMouseOut={(e) => e.currentTarget.style.transform = "scale(1)"}
           >
-            <span>🧹</span> Clear
-          </button>
-
-          {/* Fullscreen Toggle */}
-          <button 
-            onClick={toggleFullscreen} 
-            className="btn" 
-            style={{ 
-              background: "rgba(255, 255, 255, 0.85)",
-              color: "var(--text-main)", 
-              padding: "0.6rem 1.2rem", 
-              fontSize: "0.85rem",
-              borderRadius: "50px",
-              boxShadow: "0 8px 32px rgba(0, 0, 0, 0.08)",
-              border: "1px solid rgba(255, 255, 255, 0.5)",
-              display: "flex",
-              alignItems: "center",
-              gap: "0.4rem",
-              cursor: "pointer",
-              fontWeight: "bold",
-              transition: "transform 0.2s"
-            }}
-            onMouseOver={(e) => e.currentTarget.style.transform = "scale(1.05)"}
-            onMouseOut={(e) => e.currentTarget.style.transform = "scale(1)"}
-          >
-            <span>{isFullscreen ? "✕" : "⛶"}</span> {isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+            🧹 ဖျက်ရှင်းမည်
           </button>
         </div>
       </div>
 
-      {/* 4. Bottom HUD overlay (Guess button) */}
-      {onAnalyzeDrawing && (
+      {/* 4. Bottom Floating Toolbar over Canvas (Color Picker & AI Vision Button) */}
+      <div style={{
+        position: "absolute",
+        bottom: "1.2rem",
+        left: "1.5rem",
+        right: "1.5rem",
+        zIndex: 20,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        pointerEvents: "none"
+      }}>
+        {/* Left: Color Selection Pills */}
         <div style={{
-          position: "absolute",
-          bottom: "1.5rem",
-          right: "1.5rem",
-          zIndex: 10,
-          pointerEvents: "auto"
+          display: "flex",
+          alignItems: "center",
+          gap: "0.5rem",
+          background: "rgba(15, 23, 42, 0.85)",
+          backdropFilter: "blur(12px)",
+          border: "1px solid rgba(255, 255, 255, 0.15)",
+          padding: "0.4rem 0.8rem",
+          borderRadius: "50px",
+          pointerEvents: "auto",
+          boxShadow: "0 8px 32px rgba(0, 0, 0, 0.3)"
         }}>
+          <span style={{ fontSize: "0.75rem", fontWeight: "bold", color: "#94a3b8", marginRight: "0.2rem" }}>
+            အရောင်:
+          </span>
+          {[
+            { color: "#38bdf8", name: "Blue" },
+            { color: "#34d399", name: "Green" },
+            { color: "#fbbf24", name: "Yellow" },
+            { color: "#ffffff", name: "White" }
+          ].map((c) => (
+            <button
+              key={c.color}
+              onClick={() => {
+                strokeColorRef.current = c.color;
+              }}
+              style={{
+                width: "22px",
+                height: "22px",
+                borderRadius: "50%",
+                background: c.color,
+                border: strokeColorRef.current === c.color ? "2px solid #ffffff" : "1px solid rgba(255,255,255,0.3)",
+                cursor: "pointer",
+                transition: "transform 0.2s"
+              }}
+              onMouseOver={(e) => e.currentTarget.style.transform = "scale(1.2)"}
+              onMouseOut={(e) => e.currentTarget.style.transform = "scale(1)"}
+              title={c.name}
+            />
+          ))}
+
+          {/* Quick Clear Icon */}
+          <button
+            onClick={clearCanvas}
+            style={{
+              background: "rgba(239, 68, 68, 0.2)",
+              border: "1px solid rgba(239, 68, 68, 0.4)",
+              color: "#fca5a5",
+              borderRadius: "50%",
+              width: "26px",
+              height: "26px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              cursor: "pointer",
+              marginLeft: "0.4rem"
+            }}
+            title="Clear Canvas 🗑️"
+          >
+            🗑️
+          </button>
+        </div>
+
+        {/* Right: AI Vision Analysis Button */}
+        {onAnalyzeDrawing && (
           <button
             onClick={onAnalyzeDrawing}
             disabled={isAnalyzingDrawing}
-            className="btn"
             style={{
-              background: isAnalyzingDrawing ? "#aab7b8" : "linear-gradient(135deg, #5dade2, #3498db)",
+              background: isAnalyzingDrawing ? "#475569" : "linear-gradient(135deg, #2563eb, #7c3aed)",
               color: "white",
-              padding: "0.8rem 2rem",
-              fontSize: "1rem",
+              padding: "0.6rem 1.5rem",
+              fontSize: "0.85rem",
               fontWeight: "bold",
               borderRadius: "50px",
-              border: "none",
-              boxShadow: "0 10px 25px rgba(52, 152, 219, 0.35)",
+              border: "1px solid rgba(255, 255, 255, 0.2)",
+              boxShadow: "0 8px 25px rgba(37, 99, 235, 0.4)",
               cursor: isAnalyzingDrawing ? "not-allowed" : "pointer",
               transition: "transform 0.2s ease, box-shadow 0.2s ease",
               display: "flex",
               alignItems: "center",
-              gap: "0.5rem"
+              gap: "0.5rem",
+              pointerEvents: "auto"
             }}
             onMouseOver={(e) => { if(!isAnalyzingDrawing) e.currentTarget.style.transform = "scale(1.05)"; }}
             onMouseOut={(e) => { e.currentTarget.style.transform = "scale(1)"; }}
           >
-            <span>{isAnalyzingDrawing ? "🔄" : "🔮"}</span>
-            {isAnalyzingDrawing ? "ဆန်းစစ်နေသည်..." : "Guess Drawing (မေးမည်)"}
+            <span>{isAnalyzingDrawing ? "🔄" : "📷"}</span>
+            {isAnalyzingDrawing ? "ဆန်းစစ်နေသည်..." : "AI စာဆန်းစစ်မည်"}
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 };

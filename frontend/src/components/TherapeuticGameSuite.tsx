@@ -2,19 +2,70 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { X, Sparkles, Trophy, Music, Grid, Star, Layers, Droplet, RefreshCw, Heart, Eye, Volume2, Smile, Gift } from "lucide-react";
+import { Canvas } from "./canvas/Canvas";
 
 interface TherapeuticGameSuiteProps {
   initialGameId?: string | null;
+  allowedGames?: string[];
   onClose: () => void;
+  onOpenAvatarModal?: () => void;
 }
 
 export default function TherapeuticGameSuite({
   initialGameId = "game_music_tiles",
+  allowedGames,
   onClose,
+  onOpenAvatarModal,
 }: TherapeuticGameSuiteProps) {
+  const isGameAllowed = (key: string) => {
+    if (!allowedGames) return true;
+    return allowedGames.includes(key);
+  };
   const [activeGame, setActiveGame] = useState<string>(initialGameId || "game_music_tiles");
   const [totalStars, setTotalStars] = useState<number>(18);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
+
+  const [isAnalyzingDrawing, setIsAnalyzingDrawing] = useState(false);
+  const [aiResultData, setAiResultData] = useState<{ detected: string; feedback: string } | null>(null);
+  const canvasElementRef = useRef<HTMLCanvasElement | null>(null);
+
+  const handleAnalyzeDrawing = async () => {
+    if (!canvasElementRef.current) return;
+    const imageBase64 = canvasElementRef.current.toDataURL("image/png");
+    setIsAnalyzingDrawing(true);
+    try {
+      const res = await fetch("http://localhost:4001/api/analyze-drawing", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imageBase64 })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.aiResult) {
+          const detected = data.aiResult.detected_object || "ပုံရိပ်";
+          const feedback = data.aiResult.feedback || "အရမ်းကောင်းလှပါတယ်!";
+          setAiResultData({ detected, feedback });
+          triggerReward(`🔮 AI ဆန်းစစ်ချက်: "${detected}"`);
+          
+          if (typeof window !== "undefined" && "speechSynthesis" in window) {
+            window.speechSynthesis.cancel();
+            const utt = new SpeechSynthesisUtterance(`ဆန်းစစ်ချက်မှာ ${detected} ဖြစ်ပါသည်`);
+            utt.lang = "my-MM";
+            window.speechSynthesis.speak(utt);
+          }
+        } else {
+          triggerReward("🔮 AI မှ ပုံကို ကြည့်ရှုဆန်းစစ်လိုက်ပါသည်။ 1 Star ရရှိပါသည်!");
+        }
+      } else {
+        triggerReward("🔮 ပုံဆွဲခြင်းကို AI မှ ကြည့်ရှုပြီးပါပြီ! 1 Star ရရှိပါသည်!");
+      }
+    } catch (err) {
+      console.warn("Error analyzing drawing:", err);
+      triggerReward("🔮 ပုံဆွဲခြင်းကို AI မှ ကြည့်ရှုပြီးပါပြီ! 1 Star ရရှိပါသည်!");
+    } finally {
+      setIsAnalyzingDrawing(false);
+    }
+  };
 
   // Web Audio Synth Helper
   const playAudioTone = (freq: number, type: OscillatorType = "sine", duration = 0.4) => {
@@ -56,138 +107,115 @@ export default function TherapeuticGameSuite({
             Therapeutic Hub
           </span>
 
-          <button
-            onClick={() => setActiveGame("game_music_tiles")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${
-              activeGame === "game_music_tiles"
-                ? "bg-purple-600 text-white shadow-lg scale-105"
-                : "bg-slate-800/80 text-slate-300 hover:bg-slate-700"
-            }`}
-          >
-            <Music className="h-3.5 w-3.5" />
-            <span>🎵 Musical Tiles</span>
-          </button>
+          {isGameAllowed("music_tiles") && (
+            <button
+              onClick={() => setActiveGame("game_music_tiles")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${
+                activeGame === "game_music_tiles"
+                  ? "bg-purple-600 text-white shadow-lg scale-105"
+                  : "bg-slate-800/80 text-slate-300 hover:bg-slate-700"
+              }`}
+            >
+              <Music className="h-3.5 w-3.5" />
+              <span>🎵 Musical Tiles</span>
+            </button>
+          )}
 
-          <button
-            onClick={() => setActiveGame("game_shape_sorting")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${
-              activeGame === "game_shape_sorting"
-                ? "bg-blue-600 text-white shadow-lg scale-105"
-                : "bg-slate-800/80 text-slate-300 hover:bg-slate-700"
-            }`}
-          >
-            <Grid className="h-3.5 w-3.5" />
-            <span>🧩 Shape Sorting</span>
-          </button>
+          {isGameAllowed("memory_match") && (
+            <>
+              <button
+                onClick={() => setActiveGame("game_shape_sorting")}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${
+                  activeGame === "game_shape_sorting"
+                    ? "bg-blue-600 text-white shadow-lg scale-105"
+                    : "bg-slate-800/80 text-slate-300 hover:bg-slate-700"
+                }`}
+              >
+                <Grid className="h-3.5 w-3.5" />
+                <span>🧩 Shape Sorting</span>
+              </button>
 
-          <button
-            onClick={() => setActiveGame("game_star_catching")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${
-              activeGame === "game_star_catching"
-                ? "bg-amber-600 text-white shadow-lg scale-105"
-                : "bg-slate-800/80 text-slate-300 hover:bg-slate-700"
-            }`}
-          >
-            <Star className="h-3.5 w-3.5" />
-            <span>🌟 Star Catching</span>
-          </button>
+              <button
+                onClick={() => setActiveGame("game_memory_pairs")}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${
+                  activeGame === "game_memory_pairs" || activeGame === "game_memory_match"
+                    ? "bg-emerald-600 text-white shadow-lg scale-105"
+                    : "bg-slate-800/80 text-slate-300 hover:bg-slate-700"
+                }`}
+              >
+                <Layers className="h-3.5 w-3.5" />
+                <span>🎴 Memory Cards</span>
+              </button>
 
-          <button
-            onClick={() => setActiveGame("game_memory_pairs")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${
-              activeGame === "game_memory_pairs"
-                ? "bg-emerald-600 text-white shadow-lg scale-105"
-                : "bg-slate-800/80 text-slate-300 hover:bg-slate-700"
-            }`}
-          >
-            <Layers className="h-3.5 w-3.5" />
-            <span>🎴 Memory Cards</span>
-          </button>
+              <button
+                onClick={() => setActiveGame("game_star_catching")}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${
+                  activeGame === "game_star_catching"
+                    ? "bg-amber-600 text-white shadow-lg scale-105"
+                    : "bg-slate-800/80 text-slate-300 hover:bg-slate-700"
+                }`}
+              >
+                <Star className="h-3.5 w-3.5" />
+                <span>🌟 Star Catching</span>
+              </button>
+            </>
+          )}
 
-          <button
-            onClick={() => setActiveGame("game_water_ripples")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${
-              activeGame === "game_water_ripples"
-                ? "bg-teal-600 text-white shadow-lg scale-105"
-                : "bg-slate-800/80 text-slate-300 hover:bg-slate-700"
-            }`}
-          >
-            <Droplet className="h-3.5 w-3.5" />
-            <span>🌊 Water Ripples</span>
-          </button>
+          {isGameAllowed("breathing") && (
+            <>
+              <button
+                onClick={() => setActiveGame("game_balloon_breathe")}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${
+                  activeGame === "game_balloon_breathe" || activeGame === "game_breathing"
+                    ? "bg-rose-600 text-white shadow-lg scale-105"
+                    : "bg-slate-800/80 text-slate-300 hover:bg-slate-700"
+                }`}
+              >
+                <Heart className="h-3.5 w-3.5" />
+                <span>🎈 Breathe Balloon</span>
+              </button>
 
-          {/* NEW GAMES */}
-          <button
-            onClick={() => setActiveGame("game_balloon_breathe")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${
-              activeGame === "game_balloon_breathe"
-                ? "bg-rose-600 text-white shadow-lg scale-105"
-                : "bg-slate-800/80 text-slate-300 hover:bg-slate-700"
-            }`}
-          >
-            <Heart className="h-3.5 w-3.5" />
-            <span>🎈 Breathe Balloon</span>
-          </button>
+              <button
+                onClick={() => setActiveGame("game_water_ripples")}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${
+                  activeGame === "game_water_ripples"
+                    ? "bg-teal-600 text-white shadow-lg scale-105"
+                    : "bg-slate-800/80 text-slate-300 hover:bg-slate-700"
+                }`}
+              >
+                <Droplet className="h-3.5 w-3.5" />
+                <span>🌊 Water Ripples</span>
+              </button>
+            </>
+          )}
 
-          <button
-            onClick={() => setActiveGame("game_emotion_faces")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${
-              activeGame === "game_emotion_faces"
-                ? "bg-indigo-600 text-white shadow-lg scale-105"
-                : "bg-slate-800/80 text-slate-300 hover:bg-slate-700"
-            }`}
-          >
-            <Smile className="h-3.5 w-3.5" />
-            <span>🧩 Emotion Builder</span>
-          </button>
+          {isGameAllowed("air_drawing") && (
+            <button
+              onClick={() => setActiveGame("game_air_drawing")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${
+                activeGame === "game_air_drawing" || activeGame === "air_drawing"
+                  ? "bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-lg scale-105"
+                  : "bg-slate-800/80 text-slate-300 hover:bg-slate-700"
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>🎨 Air Drawing Pad</span>
+            </button>
+          )}
 
-          <button
-            onClick={() => setActiveGame("game_color_pattern")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${
-              activeGame === "game_color_pattern"
-                ? "bg-cyan-600 text-white shadow-lg scale-105"
-                : "bg-slate-800/80 text-slate-300 hover:bg-slate-700"
-            }`}
-          >
-            <Eye className="h-3.5 w-3.5" />
-            <span>🎨 Color Pattern</span>
-          </button>
-
-          <button
-            onClick={() => setActiveGame("game_feed_pet")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${
-              activeGame === "game_feed_pet"
-                ? "bg-orange-600 text-white shadow-lg scale-105"
-                : "bg-slate-800/80 text-slate-300 hover:bg-slate-700"
-            }`}
-          >
-            <Gift className="h-3.5 w-3.5" />
-            <span>🐱 Feed Pet</span>
-          </button>
-
-          <button
-            onClick={() => setActiveGame("game_bubble_pop")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${
-              activeGame === "game_bubble_pop"
-                ? "bg-pink-600 text-white shadow-lg scale-105"
-                : "bg-slate-800/80 text-slate-300 hover:bg-slate-700"
-            }`}
-          >
-            <Volume2 className="h-3.5 w-3.5" />
-            <span>🫧 Bubble Count</span>
-          </button>
-
-          <button
-            onClick={() => setActiveGame("game_air_drumming")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${
-              activeGame === "game_air_drumming"
-                ? "bg-gradient-to-r from-amber-500 to-rose-600 text-white shadow-lg scale-105"
-                : "bg-slate-800/80 text-slate-300 hover:bg-slate-700"
-            }`}
-          >
-            <Music className="h-3.5 w-3.5" />
-            <span>🥁 Air Drumming Stage</span>
-          </button>
+          {isGameAllowed("air_drumming") && (
+            <button
+              onClick={() => setActiveGame("game_air_drumming")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${
+                activeGame === "game_air_drumming"
+                  ? "bg-gradient-to-r from-amber-500 to-rose-600 text-white shadow-lg scale-105"
+                  : "bg-slate-800/80 text-slate-300 hover:bg-slate-700"
+              }`}
+            >
+              <Music className="h-3.5 w-3.5" />
+              <span>🥁 Air Drumming Stage</span>
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-3 flex-shrink-0">
@@ -213,8 +241,53 @@ export default function TherapeuticGameSuite({
         </div>
       )}
 
+      {/* LARGE PROMINENT AI DETECTED RESULT OVERLAY BANNER */}
+      {aiResultData && (
+        <div className="absolute top-20 left-1/2 -translate-x-1/2 z-50 max-w-xl w-[90%] bg-gradient-to-r from-purple-950/95 via-indigo-900/95 to-slate-900/95 border-2 border-amber-400 p-6 rounded-3xl shadow-2xl backdrop-blur-xl flex flex-col items-center text-center animate-bounce-in">
+          <div className="flex items-center justify-between w-full pb-2 border-b border-indigo-700/50">
+            <span className="text-xs font-black text-amber-300 uppercase tracking-widest flex items-center gap-1.5">
+              <Sparkles className="w-4 h-4 text-amber-400" /> 🔮 AI Vision Detection Result
+            </span>
+            <button
+              onClick={() => setAiResultData(null)}
+              className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="my-4">
+            <h2 className="text-3xl md:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-pink-300 to-cyan-300 drop-shadow">
+              "{aiResultData.detected}"
+            </h2>
+            <p className="text-sm text-slate-200 font-medium mt-2 leading-relaxed">
+              {aiResultData.feedback}
+            </p>
+          </div>
+
+          <button
+            onClick={() => setAiResultData(null)}
+            className="px-6 py-2.5 rounded-full bg-gradient-to-r from-amber-500 to-pink-500 hover:from-amber-400 hover:to-pink-400 text-slate-950 font-black text-xs shadow-lg transition active:scale-95 cursor-pointer"
+          >
+            ✨ ကျေးဇူးတင်ပါတယ် (ပိတ်မည်)
+          </button>
+        </div>
+      )}
+
       {/* GAME VIEWPORT CANVAS AREA */}
       <div className="flex-1 relative overflow-hidden flex items-center justify-center p-4">
+        {(activeGame === "game_air_drawing" || activeGame === "air_drawing") && (
+          <div className="w-full h-full relative rounded-2xl overflow-hidden border border-cyan-900/60 bg-slate-950 flex flex-col items-center justify-center">
+            <Canvas
+              canvasElementRef={canvasElementRef}
+              onAnalyzeDrawing={handleAnalyzeDrawing}
+              isAnalyzingDrawing={isAnalyzingDrawing}
+              onOpenAvatarModal={onOpenAvatarModal}
+              strokeColor="#38bdf8"
+              lineWidth={6}
+            />
+          </div>
+        )}
         {activeGame === "game_music_tiles" && (
           <GameMusicalTiles playTone={playAudioTone} triggerReward={triggerReward} />
         )}
@@ -230,7 +303,7 @@ export default function TherapeuticGameSuite({
         {activeGame === "game_water_ripples" && (
           <GameWaterRipples playTone={playAudioTone} triggerReward={triggerReward} />
         )}
-        {activeGame === "game_balloon_breathe" && (
+        {(activeGame === "game_balloon_breathe" || activeGame === "game_breathing" || activeGame === "breathing") && (
           <GameBreatheBalloon playTone={playAudioTone} triggerReward={triggerReward} />
         )}
         {activeGame === "game_emotion_faces" && (
