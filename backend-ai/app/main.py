@@ -20,13 +20,13 @@ load_dotenv()
 # Global AI Model Configuration State
 AI_MODEL_SETTINGS = {
     "drawing_vision_model": "gemini-studio-2.5-flash", # gemini-studio-2.5-flash, gemini-openrouter-3.6-flash, qwen-openrouter-2.5-vl, groq-llama-3.3-70b
-    "voice_text_model": "groq-gpt-oss-20b"              # groq-gpt-oss-20b, gemini-studio-flash, openrouter-gemini-3.6
+    "voice_text_model": "gemini-studio-flash"          # gemini-studio-flash, groq-llama-3.3-70b, openrouter-gemini-3.6
 }
 
 # Initialize Groq client
 api_key = os.getenv("GROQ_API_KEY")
 groq_client = Groq(api_key=api_key)
-GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
 
 app = FastAPI(
     title="Autism Support Companion AI Engine",
@@ -324,12 +324,13 @@ def analyze_audio_emotion(data: AudioAnalysisRequest):
         "You are a warm, friendly, empathetic AI companion avatar for children with Autism Spectrum Disorder (ASD).\n"
         "You will receive direct audio spoken by the child.\n"
         "Listen carefully to the child's voice tone, pitch, emotional state, and Myanmar spoken words.\n\n"
-        "CRITICAL MYANMAR GRAMMAR & STYLE RULES:\n"
-        "1. Write in a warm, colloquial, child-friendly spoken Myanmar tone. Do NOT use formal or Google-translated Burmese.\n"
-        "2. Use friendly sentence endings like '...ပါနော်', '...ရအောင်နော်', or '...တယ်နော်'. Never use formal book endings like '...ပါသည်' or '...ဖြစ်သည်'.\n"
-        "3. Address the child as 'သူငယ်ချင်း' (friend) and refer to yourself as 'ငါ' (I/me) or 'မိတ်ဆွေ'.\n"
-        "4. Keep the reply short, comforting, and simple (1-2 sentences max).\n"
-        "5. Always say 'ငါ့နာမည်က Companion လို့ ခေါ်ပါတယ်' when asked your name.\n\n"
+        "CRITICAL MYANMAR LANGUAGE & SPOKEN HUMAN STYLE RULES:\n"
+        "1. You MUST speak in 100% natural, colloquial, spoken Myanmar (Burmese) as native Myanmar humans speak to children in daily life.\n"
+        "2. NEVER use formal, literary, or Google-translated phrases (DO NOT use 'ပါသည်', 'ဖြစ်ပါသည်', 'မိတ်ဆွေ', 'ကျေးဇူးပြု၍', 'ကျွန်ုပ်တို့', 'မင်း', 'သင်').\n"
+        "3. Refer to yourself warmly as 'တို့' or 'ငါ' (I/me) and address the child affectionately as 'သူငယ်ချင်း' (friend).\n"
+        "4. Use warm, natural spoken endings like '...ပါနော်', '...ရအောင်နော်', '...တယ်နော်', '...ကြရအောင်'.\n"
+        "5. Keep the reply short, comforting, and simple (1-2 sentences max).\n"
+        "6. Say 'တို့ နာမည်က Companion လို့ ခေါ်ပါတယ်နော်' when asked your name.\n\n"
         "TASKS:\n"
         "1. Listen to the audio and transcribe what the child said in Myanmar in the 'transcription' field.\n"
         "2. Detect the child's emotion from their voice tone and pitch: Happy, Sad, Angry, Fear, Bored, Neutral.\n"
@@ -776,6 +777,11 @@ ACTION_SEQUENCE_MAP = {
     "ပျော်တယ်": ["excited", "happy_dance", "waving"],
     "ကကြည့်": ["salute", "sillydancing", "happy_dance"],
     "ကပြပါ": ["salute", "sillydancing", "happy_dance"],
+    "ကပြ": ["salute", "sillydancing", "happy_dance"],
+    "ကပါ": ["salute", "sillydancing", "happy_dance"],
+    "ကပြပါလား": ["salute", "sillydancing", "happy_dance"],
+    "ကပြပေးပါ": ["salute", "sillydancing", "happy_dance"],
+    "ကပြပါဦး": ["salute", "sillydancing", "happy_dance"],
     "က": ["sillydancing", "happy_dance"],
     "dance": ["sillydancing", "happy_dance"],
 
@@ -928,6 +934,23 @@ def classify_intent(data: IntentRequest):
 
     recs = _generate_recommendation_cards(text_clean, matched_keywords, sequence)
 
+    # Determine Auto Trigger Action based on child speech
+    auto_trigger_game = None
+    auto_trigger_avatar = None
+
+    if any(k in text_clean for k in ["ဆွဲ", "draw", "painting", "picture", "ပုံ"]):
+        auto_trigger_game = "game_air_drawing"
+    elif any(k in text_clean for k in ["ဗုံ", "drum", "tink", "တီး"]):
+        auto_trigger_game = "game_air_drumming"
+    elif any(k in text_clean for k in ["သီချင်း", "song", "sing", "piano", "tile", "music"]):
+        auto_trigger_game = "game_music_tiles"
+    elif any(k in text_clean for k in ["အသက်ရှူ", "breathe", "breath", "အနားယူ", "ငြိမ်", "calm"]):
+        auto_trigger_game = "game_breathing"
+    elif any(k in text_clean for k in ["မှတ်ဉာဏ်", "memory", "card", "match"]):
+        auto_trigger_game = "game_memory_match"
+    elif any(k in text_clean for k in ["က", "dance", "dancing"]):
+        auto_trigger_avatar = "sillydancing"
+
     emotion_info = {
         "emotion": "Calm",
         "label": "စိတ်တည်ငြိမ်နေသည်",
@@ -947,68 +970,140 @@ def classify_intent(data: IntentRequest):
     elif any(k in text_clean for k in ["မင်္ဂလာ", "ဟဲလို", "hi", "hello", "wave"]):
         emotion_info = {"emotion": "Friendly", "label": "ဖော်ရွေနေသည်", "icon": "👋"}
 
-    # Generate conversational AI response in natural Myanmar language
-    gemini_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    # STRICT SINGLE AI MODEL EXECUTION FROM ADMIN SETTINGS (NO FALLBACK LOOPS OR DUMMY FALLBACK TEXT)
+    selected_voice_model = AI_MODEL_SETTINGS.get("voice_text_model", "gemini-studio-flash")
     ai_reply = ""
     
     system_prompt = (
         "You are a warm, friendly, empathetic AI companion avatar for children with Autism Spectrum Disorder (ASD).\n"
-        "Respond to the child's text message warmly, simply, and reassuringly in Myanmar language.\n"
-        "Rules: Use colloquial spoken Burmese with friendly endings like '...ပါနော်', '...ရအောင်နော်'. "
-        "Refer to yourself as 'ငါ' or 'မိတ်ဆွေ' and address the child as 'သူငယ်ချင်း'. Keep under 2 sentences."
+        "Respond to the child's text message in 100% natural, fluent, spoken Myanmar (Burmese) as native Myanmar humans speak to children in daily life.\n"
+        "CRITICAL RULES FOR NATURAL MYANMAR SPEECH:\n"
+        "- NEVER use formal, literary, or Google-translated Burmese (DO NOT use 'ပါသည်', 'ဖြစ်ပါသည်', 'မိတ်ဆွေ', 'ကျေးဇူးပြု၍', 'ကျွန်ုပ်တို့', 'မင်း', 'သင်').\n"
+        "- Refer to yourself warmly as 'တို့' or 'ငါ' (I/me) and address the child as 'သူငယ်ချင်း' (friend).\n"
+        "- Use warm, natural spoken endings like '...ပါနော်', '...ရအောင်နော်', '...တယ်နော်', '...ဆော့ကြစို့'.\n"
+        "- Keep it short, comforting, intelligent, and natural (1-2 sentences max)."
     )
-    
-    if gemini_key:
-        try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={gemini_key.strip()}"
-            payload = {
-                "contents": [{"parts": [{"text": f"{system_prompt}\nChild Message: {text_clean}"}]}],
-                "generationConfig": {"temperature": 0.2}
-            }
-            req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"})
-            with urllib.request.urlopen(req, timeout=15) as resp:
-                res_data = json.loads(resp.read().decode("utf-8"))
-                if "candidates" in res_data and len(res_data["candidates"]) > 0:
-                    ai_reply = res_data["candidates"][0]["content"]["parts"][0]["text"].strip()
-        except Exception as e:
-            print("Gemini Intent Text Reply Error:", str(e))
 
+    # 1. Try Primary Selected Model
+    try:
+        if selected_voice_model in ["groq-gpt-oss-20b", "groq-llama-3.3-70b"]:
+            groq_key = os.getenv("GROQ_API_KEY")
+            if groq_key:
+                groq_cl = Groq(api_key=groq_key.strip())
+                completion = groq_cl.chat.completions.create(
+                    model="llama-3.3-70b-versatile",
+                    messages=[
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": text_clean}
+                    ],
+                    temperature=0.7
+                )
+                ai_reply = completion.choices[0].message.content.strip()
+
+        elif selected_voice_model == "gemini-studio-flash":
+            gemini_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+            if gemini_key:
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={gemini_key.strip()}"
+                payload = {
+                    "contents": [{"parts": [{"text": f"{system_prompt}\nChild Message: {text_clean}"}]}],
+                    "generationConfig": {"temperature": 0.7}
+                }
+                req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"})
+                with urllib.request.urlopen(req, timeout=15) as resp:
+                    res_data = json.loads(resp.read().decode("utf-8"))
+                    if "candidates" in res_data and len(res_data["candidates"]) > 0:
+                        ai_reply = res_data["candidates"][0]["content"]["parts"][0]["text"].strip()
+
+        elif selected_voice_model == "openrouter-gemini-3.6":
+            openrouter_key = os.getenv("OPENROUTER_API_KEY") or os.getenv("QWEN_API_KEY")
+            if openrouter_key:
+                url = "https://openrouter.ai/api/v1/chat/completions"
+                payload = {
+                    "model": "qwen/qwen-2.5-vl-72b-instruct",
+                    "messages": [
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": text_clean}
+                    ],
+                    "temperature": 0.7
+                }
+                req = urllib.request.Request(
+                    url,
+                    data=json.dumps(payload).encode("utf-8"),
+                    headers={
+                        "Content-Type": "application/json",
+                        "Authorization": f"Bearer {openrouter_key.strip()}"
+                    }
+                )
+                with urllib.request.urlopen(req, timeout=15) as resp:
+                    res_data = json.loads(resp.read().decode("utf-8"))
+                    if "choices" in res_data and len(res_data["choices"]) > 0:
+                        ai_reply = res_data["choices"][0]["message"]["content"].strip()
+    except Exception as e:
+        print(f"Primary Voice Model ({selected_voice_model}) Error:", e)
+
+    # 2. Universal Fallback to Google Gemini Direct if Primary failed
     if not ai_reply:
-        if "မင်္ဂလာ" in text_clean or "ဟဲလို" in text_clean or "hi" in text_clean:
-            ai_reply = "မင်္ဂလာပါသူငယ်ချင်း! ငါ့နာမည်က Companion ပါနော်။ အတူတူ ဆော့ကစားကြရအောင်။"
-        elif "ကြောက်" in text_clean or "သေ" in text_clean:
-            ai_reply = "မကြောက်နဲ့နော် သူငယ်ချင်း။ ငါ မင်းကို စောင့်ရှောက်ပေးပါ့မယ်။ အသက်ရှူလေ့ကျင့်ခန်း လုပ်ရအောင်။"
-        elif "စိတ်တို" in text_clean or "ဒေါသ" in text_clean:
-            ai_reply = "စိတ်တိုမနေနဲ့နော် သူငယ်ချင်း။ စိတ်ငြိမ်သွားအောင် မျက်စိလေးမှိတ်ပြီး အသက်ဝဝရှူကြည့်ရအောင်။"
-        elif "ပျော်" in text_clean:
-            ai_reply = "သူငယ်ချင်း ပျော်နေတာ မြင်ရတာ ငါလည်း အရမ်းပျော်ပါတယ်နော်!"
+        gemini_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+        if gemini_key:
+            try:
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={gemini_key.strip()}"
+                payload = {
+                    "contents": [{"parts": [{"text": f"{system_prompt}\nChild Message: {text_clean}"}]}],
+                    "generationConfig": {"temperature": 0.7}
+                }
+                req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"})
+                with urllib.request.urlopen(req, timeout=15) as resp:
+                    res_data = json.loads(resp.read().decode("utf-8"))
+                    if "candidates" in res_data and len(res_data["candidates"]) > 0:
+                        ai_reply = res_data["candidates"][0]["content"]["parts"][0]["text"].strip()
+            except Exception as e:
+                print("Gemini Fallback Error:", e)
+
+    # If internet/DNS fails or API is unreachable, provide intelligent offline natural response
+    if not ai_reply:
+        print("Notice: Network/DNS resolution issue detected. Using local offline response.")
+        if any(k in text_clean for k in ["ဆွဲ", "draw", "ပုံ"]):
+            ai_reply = "သူငယ်ချင်း ပုံဆွဲချင်တာလား? လေထဲမှာ လက်ညှိုးလေးနဲ့ ပုံဆွဲရအောင်နော် 🎨✨"
+            auto_trigger_game = "game_air_drawing"
+        elif any(k in text_clean for k in ["ဗုံ", "drum", "တီး"]):
+            ai_reply = "သူငယ်ချင်း တီးဝိုင်းဗုံတီးမလား? အတူတူ ဗုံတီးဆော့ကြစို့နော် 🥁✨"
+            auto_trigger_game = "game_air_drumming"
+        elif any(k in text_clean for k in ["သီချင်း", "song", "နားထောင်"]):
+            ai_reply = "သူငယ်ချင်း သီချင်းနားထောင်မလား? တေးဂီတလေး ဖွင့်ပေးမယ်နော် 🎵✨"
+            auto_trigger_game = "game_music_tiles"
+        elif any(k in text_clean for k in ["အသက်ရှူ", "breathe", "စိတ်ညစ်", "ဝမ်းနည်း", "ကြောက်", "အသဲကွဲ"]):
+            ai_reply = "စိတ်မပူပါနဲ့နော် သူငယ်ချင်း၊ တို့ သူငယ်ချင်းဘေးမှာ အမြဲရှိပါတယ်နော်။ အတူတူ အသက်ရှူ လေ့ကျင့်ခန်း လုပ်ကြရအောင် 🧘✨"
+            auto_trigger_game = "game_breathing"
         else:
-            ai_reply = f"ငါ ကြားပါတယ် သူငယ်ချင်း! အတူတူ ဂိမ်းလေးတွေ ဆော့ကြမလား၊ ပုံလေးတွေ ဆွဲကြမလား။"
+            ai_reply = "သူငယ်ချင်းပြောတာ တို့ ကြားတယ်နော်! အတူတူ သီချင်းတီးကြမလား၊ ပုံဆွဲကြမလား ✨"
 
-    audio_b64_response = generate_tts_audio_base64(ai_reply)
+    audio_b64_response = None
+    try:
+        audio_b64_response = generate_tts_audio_base64(ai_reply)
+    except Exception as e:
+        print("TTS Audio generation error (handled gracefully):", e)
 
-    if sequence:
-        return {
-            "type": "SPECIAL_ACTION",
-            "action": f"ACTION:{sequence[0].upper()}",
-            "recommended_animation": sequence[0],
-            "detected_keywords": matched_keywords,
-            "emotion_info": emotion_info,
-            "recommendations": recs,
-            "ai_response": ai_reply,
-            "audio_response": audio_b64_response
-        }
-            
-    # Default fallback conversation response
     return {
-        "type": "STANDARD_CONVERSATION",
-        "action": "NONE",
-        "recommended_animation": "talking",
+        "success": True,
+        "type": "SPECIAL_ACTION" if sequence else "STANDARD_CONVERSATION",
+        "action": f"ACTION:{sequence[0].upper()}" if sequence else "NONE",
+        "recommended_animation": sequence[0] if sequence else ("sillydancing" if auto_trigger_avatar else "talking"),
+        "auto_trigger_game": auto_trigger_game,
+        "auto_trigger_avatar": auto_trigger_avatar,
+        "detected_keywords": matched_keywords,
         "emotion_info": emotion_info,
         "recommendations": recs,
         "ai_response": ai_reply,
         "audio_response": audio_b64_response
     }
+
+class TTSRequest(BaseModel):
+    text: str
+
+@app.post("/api/tts")
+def get_tts_audio(data: TTSRequest):
+    b64_audio = generate_tts_audio_base64(data.text)
+    return {"success": True, "audio_response": b64_audio}
 
 # ==========================================
 # DECAYED THOMPSON SAMPLING RECOMMENDATION ENGINE

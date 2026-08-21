@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { X, Sparkles, Trophy, Music, Grid, Star, Layers, Droplet, RefreshCw, Heart, Eye, Volume2, Smile, Gift } from "lucide-react";
+import { X, Sparkles, Trophy, Music, Grid, Star, Layers, Droplet, RefreshCw, Heart, Eye, Volume2, Smile, Gift, Camera } from "lucide-react";
 import { Canvas } from "./canvas/Canvas";
 
 interface TherapeuticGameSuiteProps {
@@ -46,7 +46,7 @@ export default function TherapeuticGameSuite({
           const feedback = data.aiResult.feedback || "အရမ်းကောင်းလှပါတယ်!";
           setAiResultData({ detected, feedback });
           triggerReward(`🔮 AI ဆန်းစစ်ချက်: "${detected}"`);
-          
+
           if (typeof window !== "undefined" && "speechSynthesis" in window) {
             window.speechSynthesis.cancel();
             const utt = new SpeechSynthesisUtterance(`ဆန်းစစ်ချက်မှာ ${detected} ဖြစ်ပါသည်`);
@@ -110,11 +110,10 @@ export default function TherapeuticGameSuite({
           {isGameAllowed("music_tiles") && (
             <button
               onClick={() => setActiveGame("game_music_tiles")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${
-                activeGame === "game_music_tiles"
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${activeGame === "game_music_tiles"
                   ? "bg-purple-600 text-white shadow-lg scale-105"
                   : "bg-slate-800/80 text-slate-300 hover:bg-slate-700"
-              }`}
+                }`}
             >
               <Music className="h-3.5 w-3.5" />
               <span>🎵 Musical Tiles</span>
@@ -125,11 +124,10 @@ export default function TherapeuticGameSuite({
             <>
               <button
                 onClick={() => setActiveGame("game_shape_sorting")}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${
-                  activeGame === "game_shape_sorting"
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${activeGame === "game_shape_sorting"
                     ? "bg-blue-600 text-white shadow-lg scale-105"
                     : "bg-slate-800/80 text-slate-300 hover:bg-slate-700"
-                }`}
+                  }`}
               >
                 <Grid className="h-3.5 w-3.5" />
                 <span>🧩 Shape Sorting</span>
@@ -137,11 +135,10 @@ export default function TherapeuticGameSuite({
 
               <button
                 onClick={() => setActiveGame("game_memory_pairs")}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${
-                  activeGame === "game_memory_pairs" || activeGame === "game_memory_match"
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${activeGame === "game_memory_pairs" || activeGame === "game_memory_match"
                     ? "bg-emerald-600 text-white shadow-lg scale-105"
                     : "bg-slate-800/80 text-slate-300 hover:bg-slate-700"
-                }`}
+                  }`}
               >
                 <Layers className="h-3.5 w-3.5" />
                 <span>🎴 Memory Cards</span>
@@ -149,11 +146,10 @@ export default function TherapeuticGameSuite({
 
               <button
                 onClick={() => setActiveGame("game_star_catching")}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${
-                  activeGame === "game_star_catching"
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${activeGame === "game_star_catching"
                     ? "bg-amber-600 text-white shadow-lg scale-105"
                     : "bg-slate-800/80 text-slate-300 hover:bg-slate-700"
-                }`}
+                  }`}
               >
                 <Star className="h-3.5 w-3.5" />
                 <span>🌟 Star Catching</span>
@@ -165,11 +161,10 @@ export default function TherapeuticGameSuite({
             <>
               <button
                 onClick={() => setActiveGame("game_balloon_breathe")}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${
-                  activeGame === "game_balloon_breathe" || activeGame === "game_breathing"
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${activeGame === "game_balloon_breathe" || activeGame === "game_breathing"
                     ? "bg-rose-600 text-white shadow-lg scale-105"
                     : "bg-slate-800/80 text-slate-300 hover:bg-slate-700"
-                }`}
+                  }`}
               >
                 <Heart className="h-3.5 w-3.5" />
                 <span>🎈 Breathe Balloon</span>
@@ -177,11 +172,10 @@ export default function TherapeuticGameSuite({
 
               <button
                 onClick={() => setActiveGame("game_water_ripples")}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${
-                  activeGame === "game_water_ripples"
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${activeGame === "game_water_ripples"
                     ? "bg-teal-600 text-white shadow-lg scale-105"
                     : "bg-slate-800/80 text-slate-300 hover:bg-slate-700"
-                }`}
+                  }`}
               >
                 <Droplet className="h-3.5 w-3.5" />
                 <span>🌊 Water Ripples</span>
@@ -192,11 +186,10 @@ export default function TherapeuticGameSuite({
           {isGameAllowed("air_drawing") && (
             <button
               onClick={() => setActiveGame("game_air_drawing")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${
-                activeGame === "game_air_drawing" || activeGame === "air_drawing"
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${activeGame === "game_air_drawing" || activeGame === "air_drawing"
                   ? "bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-lg scale-105"
                   : "bg-slate-800/80 text-slate-300 hover:bg-slate-700"
-              }`}
+                }`}
             >
               <Sparkles className="h-3.5 w-3.5" />
               <span>🎨 Air Drawing Pad</span>
@@ -206,11 +199,10 @@ export default function TherapeuticGameSuite({
           {isGameAllowed("air_drumming") && (
             <button
               onClick={() => setActiveGame("game_air_drumming")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${
-                activeGame === "game_air_drumming"
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 ${activeGame === "game_air_drumming"
                   ? "bg-gradient-to-r from-amber-500 to-rose-600 text-white shadow-lg scale-105"
                   : "bg-slate-800/80 text-slate-300 hover:bg-slate-700"
-              }`}
+                }`}
             >
               <Music className="h-3.5 w-3.5" />
               <span>🥁 Air Drumming Stage</span>
@@ -349,47 +341,288 @@ function GameMusicalTiles({
 }) {
   const [activeTileId, setActiveTileId] = useState<string | null>(null);
   const [noteCount, setNoteCount] = useState<number>(0);
+  const [mode, setMode] = useState<"touch" | "air">("touch");
+  const [cameraStatus, setCameraStatus] = useState<string>("ကင်မရာ ဖွင့်ရန် ပြင်ဆင်နေပါသည်...");
+  const [fingerDetectedCount, setFingerDetectedCount] = useState<number>(0);
+
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const tileRefs = useRef<Record<string, HTMLDivElement | HTMLButtonElement | null>>({});
+  const lastTileHitTimeRef = useRef<Record<string, number>>({});
 
   const handleTilePress = (tile: (typeof TILES)[0]) => {
     setActiveTileId(tile.id);
     playTone(tile.freq, "sine", 0.6);
 
-    const nextCount = noteCount + 1;
-    setNoteCount(nextCount);
-    if (nextCount > 0 && nextCount % 7 === 0) {
-      triggerReward("🌟 သံစဉ်ကောင်းမွန်ပါသည်! 1 Star ရရှိပါသည်။");
-    }
+    setNoteCount((prev) => {
+      const nextCount = prev + 1;
+      if (nextCount > 0 && nextCount % 7 === 0) {
+        triggerReward("🌟 သံစဉ်ကောင်းမွန်ပါသည်! 1 Star ရရှိပါသည်။");
+      }
+      return nextCount;
+    });
 
     setTimeout(() => setActiveTileId(null), 300);
   };
 
-  return (
-    <div className="w-full max-w-2xl h-full flex flex-col items-center justify-center gap-6">
-      <div className="text-center">
-        <h3 className="text-lg font-extrabold text-purple-200 flex items-center justify-center gap-2">
-          <Music className="h-5 w-5 text-purple-400" />
-          <span>🎵 Sensory Musical Marimba</span>
-        </h3>
-        <p className="text-xs text-slate-400 mt-1">
-          ဆေးရောင်စုံ ခလုတ်လေးများကို နှိပ်၍ ငြိမ့်ညောင်းသော သံစဉ်များ တီးခတ်ပါ
-        </p>
-      </div>
+  // MediaPipe Hand Detection for Air Play Mode
+  useEffect(() => {
+    if (mode !== "air") return;
 
-      <div className="grid grid-cols-4 sm:grid-cols-8 gap-3 w-full h-64 sm:h-72">
-        {TILES.map((tile) => (
+    let stream: MediaStream | null = null;
+    let frameId: number | null = null;
+    let landmarkerInstance: any = null;
+    let isCancelled = false;
+
+    const initAirTiles = async () => {
+      try {
+        setCameraStatus("ကင်မရာနှင့် MediaPipe ချိန်ညှိနေပါသည်...");
+        const { HandLandmarker, FilesetResolver } = await import("@mediapipe/tasks-vision");
+
+        stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 } });
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+        }
+
+        const vision = await FilesetResolver.forVisionTasks("/mediapipe/tasks-vision/wasm");
+        if (isCancelled) return;
+
+        landmarkerInstance = await HandLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: "/mediapipe/tasks-vision/hand_landmarker.task",
+            delegate: "GPU",
+          },
+          runningMode: "VIDEO",
+          numHands: 2,
+          minHandDetectionConfidence: 0.3,
+          minHandPresenceConfidence: 0.3,
+          minTrackingConfidence: 0.3,
+        });
+
+        if (isCancelled) return;
+        setCameraStatus("🟢 လေထဲတွင် လက်ညှိုးဖြင့် ခလုတ်များကို တို့တီးပါ (Air Playing Active)");
+
+        const processVideo = () => {
+          if (videoRef.current && videoRef.current.readyState >= 2 && landmarkerInstance) {
+            try {
+              const startTimeMs = performance.now();
+              const results = landmarkerInstance.detectForVideo(videoRef.current, startTimeMs);
+
+              const canvas = canvasRef.current;
+              if (canvas && canvas.parentElement) {
+                if (canvas.width !== canvas.parentElement.clientWidth || canvas.height !== canvas.parentElement.clientHeight) {
+                  canvas.width = canvas.parentElement.clientWidth;
+                  canvas.height = canvas.parentElement.clientHeight;
+                }
+
+                const ctx = canvas.getContext("2d");
+                if (ctx) {
+                  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                  if (results.landmarks && results.landmarks.length > 0) {
+                    setFingerDetectedCount(results.landmarks.length);
+
+                    results.landmarks.forEach((landmarks: any[], handIdx: number) => {
+                      // Index finger tip (8), Thumb tip (4)
+                      const fingerTips = [
+                        { point: landmarks[8], color: handIdx === 0 ? "#06b6d4" : "#f59e0b", label: "Index" },
+                        { point: landmarks[4], color: handIdx === 0 ? "#ec4899" : "#10b981", label: "Thumb" },
+                      ];
+
+                      fingerTips.forEach(({ point, color }) => {
+                        if (!point) return;
+
+                        // Mirrored X coordinate for intuitive mirror motion
+                        const x = (1 - point.x) * canvas.width;
+                        const y = point.y * canvas.height;
+                        const now = Date.now();
+
+                        // Precise, compact fingertip cursor
+                        ctx.beginPath();
+                        ctx.arc(x, y, 7, 0, Math.PI * 2);
+                        ctx.fillStyle = color;
+                        ctx.shadowColor = color;
+                        ctx.shadowBlur = 12;
+                        ctx.fill();
+
+                        // Compact outer ring indicator
+                        ctx.beginPath();
+                        ctx.arc(x, y, 14, 0, Math.PI * 2);
+                        ctx.strokeStyle = color;
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+
+                        // Crisp center white pin-point
+                        ctx.beginPath();
+                        ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+                        ctx.fillStyle = "#ffffff";
+                        ctx.fill();
+
+                        // Tile collision checking (divide canvas into 8 equal tile columns)
+                        const tileWidth = canvas.width / TILES.length;
+                        const tileIndex = Math.floor(x / tileWidth);
+
+                        if (tileIndex >= 0 && tileIndex < TILES.length) {
+                          const targetTile = TILES[tileIndex];
+                          const lastHit = lastTileHitTimeRef.current[targetTile.id] || 0;
+
+                          // Trigger tile if hit/hovered and cooldown > 350ms
+                          if (now - lastHit > 350) {
+                            lastTileHitTimeRef.current[targetTile.id] = now;
+                            handleTilePress(targetTile);
+
+                            // Compact hit splash effect
+                            ctx.beginPath();
+                            ctx.arc(x, y, 24, 0, Math.PI * 2);
+                            ctx.fillStyle = "rgba(255, 255, 255, 0.6)";
+                            ctx.fill();
+                          }
+                        }
+                      });
+                    });
+                  } else {
+                    setFingerDetectedCount(0);
+                    setCameraStatus("🟡 ကင်မရာရှေ့တွင် လက်ပြပါ (Show your hands to camera)");
+                  }
+                }
+              }
+            } catch (err) {
+              console.warn("Air Tiles frame detection error:", err);
+            }
+          }
+          if (!isCancelled) {
+            frameId = requestAnimationFrame(processVideo);
+          }
+        };
+
+        processVideo();
+      } catch (err) {
+        console.error("Camera/MediaPipe error in Air Tiles:", err);
+        setCameraStatus("❌ ကင်မရာ ဖွင့်၍မရပါ။ လက်ဖြင့် နှိပ်၍ တီးခတ်နိုင်ပါသည်");
+      }
+    };
+
+    initAirTiles();
+
+    return () => {
+      isCancelled = true;
+      if (frameId) cancelAnimationFrame(frameId);
+      if (stream) {
+        stream.getTracks().forEach((track) => track.stop());
+      }
+    };
+  }, [mode]);
+
+  return (
+    <div className="w-full h-full flex flex-col items-center justify-between py-1 gap-3 flex-1">
+      {/* Top Header & Mode Switcher */}
+      <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-900/60 p-3 rounded-2xl border border-white/10 shadow-lg">
+        <div className="text-left">
+          <h3 className="text-lg font-extrabold text-purple-200 flex items-center gap-2">
+            <Music className="h-5 w-5 text-purple-400" />
+            <span>🎵 Sensory Musical Marimba</span>
+          </h3>
+          <p className="text-xs text-slate-400">
+            {mode === "air"
+              ? "လေထဲတွင် လက်ညှိုးဖြင့် ခလုတ်များကို တို့တီးပါ (Air Playing Mode)"
+              : "ဆေးရောင်စုံ ခလုတ်လေးများကို နှိပ်၍ သံစဉ်များ တီးခတ်ပါ"}
+          </p>
+        </div>
+
+        {/* Mode Switch Buttons */}
+        <div className="flex items-center bg-slate-800/90 p-1 rounded-xl border border-white/10">
           <button
-            key={tile.id}
-            onClick={() => handleTilePress(tile)}
-            className={`rounded-2xl bg-gradient-to-b ${tile.color} p-4 flex flex-col justify-between items-center shadow-xl border border-white/20 transition-all transform active:scale-90 ${
-              activeTileId === tile.id ? "brightness-150 scale-105 shadow-2xl ring-4 ring-white" : "hover:scale-95"
+            onClick={() => setMode("touch")}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+              mode === "touch"
+                ? "bg-purple-600 text-white shadow-md"
+                : "text-slate-400 hover:text-white"
             }`}
           >
-            <span className="text-xs font-bold text-white/80">{tile.label}</span>
-            <div className="w-4 h-4 rounded-full bg-white/40 animate-pulse" />
-            <span className="text-sm font-black text-white">{tile.note}</span>
+            <span>🖱️ Touch / Click</span>
           </button>
-        ))}
+          <button
+            onClick={() => setMode("air")}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+              mode === "air"
+                ? "bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-md animate-pulse"
+                : "text-slate-400 hover:text-white"
+            }`}
+          >
+            <Camera className="h-3.5 w-3.5" />
+            <span>📹 Air Play (Camera)</span>
+          </button>
+        </div>
       </div>
+
+      {/* Main Playing View */}
+      {mode === "air" ? (
+        <div className="relative w-full flex-1 min-h-[480px] sm:min-h-[560px] rounded-3xl overflow-hidden border-2 border-cyan-500/40 bg-slate-950 shadow-2xl flex flex-col justify-between p-3 sm:p-4">
+          {/* Full Screen High-Visibility Mirror Camera Video Feed */}
+          <video
+            ref={videoRef}
+            autoPlay
+            playsInline
+            muted
+            className="absolute inset-0 w-full h-full object-cover transform -scale-x-100 opacity-80"
+          />
+
+          {/* Interactive Overlay Canvas */}
+          <canvas
+            ref={canvasRef}
+            className="absolute inset-0 w-full h-full pointer-events-none z-20"
+          />
+
+          {/* Status Bar */}
+          <div className="relative z-30 flex items-center justify-between bg-black/70 backdrop-blur-md px-3.5 py-2 rounded-xl border border-white/10 text-xs font-semibold text-cyan-300">
+            <span>{cameraStatus}</span>
+            {fingerDetectedCount > 0 && (
+              <span className="bg-emerald-500/30 text-emerald-200 px-2.5 py-0.5 rounded-md border border-emerald-500/40">
+                ✋ Hands Active ({fingerDetectedCount})
+              </span>
+            )}
+          </div>
+
+          {/* Air Play Interactive Musical Tile Overlay */}
+          <div className="relative z-30 grid grid-cols-8 gap-2 sm:gap-3 w-full h-44 sm:h-52 mt-auto backdrop-blur-md bg-black/30 p-2 sm:p-3 rounded-2xl border border-white/10">
+            {TILES.map((tile) => (
+              <div
+                key={tile.id}
+                ref={(el) => { tileRefs.current[tile.id] = el; }}
+                onClick={() => handleTilePress(tile)}
+                className={`rounded-2xl bg-gradient-to-b ${tile.color} p-2 sm:p-3 flex flex-col justify-between items-center shadow-2xl border-2 transition-all transform cursor-pointer ${
+                  activeTileId === tile.id
+                    ? "brightness-150 scale-105 ring-4 ring-white border-white shadow-cyan-500/50"
+                    : "border-white/20 opacity-90 hover:opacity-100"
+                }`}
+              >
+                <span className="text-[10px] sm:text-xs font-bold text-white/90">{tile.label}</span>
+                <div className="w-4 h-4 rounded-full bg-white/40 border border-white/60 animate-ping" />
+                <span className="text-xs sm:text-sm font-black text-white">{tile.note}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        /* Standard Touch / Mouse View */
+        <div className="grid grid-cols-4 sm:grid-cols-8 gap-3 w-full h-64 sm:h-72 my-auto">
+          {TILES.map((tile) => (
+            <button
+              key={tile.id}
+              onClick={() => handleTilePress(tile)}
+              className={`rounded-2xl bg-gradient-to-b ${tile.color} p-4 flex flex-col justify-between items-center shadow-xl border border-white/20 transition-all transform active:scale-90 ${
+                activeTileId === tile.id
+                  ? "brightness-150 scale-105 shadow-2xl ring-4 ring-white"
+                  : "hover:scale-95"
+              }`}
+            >
+              <span className="text-xs font-bold text-white/80">{tile.label}</span>
+              <div className="w-4 h-4 rounded-full bg-white/40 animate-pulse" />
+              <span className="text-sm font-black text-white">{tile.note}</span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -450,11 +683,10 @@ function GameShapeSorting({
               onDragOver={(e) => e.preventDefault()}
               onDrop={() => handleDrop(shape.id)}
               onClick={() => handleDrop(shape.id)}
-              className={`h-28 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center gap-2 transition ${
-                isDone
+              className={`h-28 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center gap-2 transition ${isDone
                   ? "bg-emerald-950/60 border-emerald-500 text-emerald-300"
                   : "bg-slate-900/60 border-slate-700 text-slate-500 hover:border-blue-500"
-              }`}
+                }`}
             >
               <span className="text-3xl">{isDone ? shape.symbol : "❓"}</span>
               <span className="text-[10px] font-bold text-center px-1">{shape.label.split(" ")[0]}</span>
@@ -474,9 +706,8 @@ function GameShapeSorting({
               draggable
               onDragStart={() => setDraggedShape(shape.id)}
               onClick={() => setDraggedShape(shape.id)}
-              className={`p-4 rounded-2xl ${shape.color} shadow-xl text-3xl cursor-grab active:cursor-grabbing hover:scale-110 transition transform ${
-                draggedShape === shape.id ? "ring-4 ring-white scale-110" : ""
-              }`}
+              className={`p-4 rounded-2xl ${shape.color} shadow-xl text-3xl cursor-grab active:cursor-grabbing hover:scale-110 transition transform ${draggedShape === shape.id ? "ring-4 ring-white scale-110" : ""
+                }`}
             >
               {shape.symbol}
             </button>
@@ -702,11 +933,10 @@ function GameMemoryCards({
             <button
               key={card.uniqueId}
               onClick={() => handleCardClick(card.uniqueId)}
-              className={`h-24 rounded-2xl flex items-center justify-center text-3xl font-bold shadow-xl border transition transform ${
-                isOpen
+              className={`h-24 rounded-2xl flex items-center justify-center text-3xl font-bold shadow-xl border transition transform ${isOpen
                   ? "bg-gradient-to-br from-emerald-600 to-teal-700 border-white text-white rotate-0"
                   : "bg-slate-800 border-slate-700 text-slate-600 hover:bg-slate-700 hover:scale-105"
-              }`}
+                }`}
             >
               {isOpen ? card.symbol : "❓"}
             </button>
@@ -966,9 +1196,8 @@ function GameColorPattern({
           <button
             key={pad.id}
             onClick={() => handlePadClick(pad)}
-            className={`rounded-3xl shadow-xl transition transform active:scale-90 ${
-              activePad === pad.id ? pad.activeColor : pad.color
-            }`}
+            className={`rounded-3xl shadow-xl transition transform active:scale-90 ${activePad === pad.id ? pad.activeColor : pad.color
+              }`}
           />
         ))}
       </div>
@@ -1580,7 +1809,7 @@ function GameAirDrumming({
       isCancelled = true;
       if (frameId) cancelAnimationFrame(frameId);
       if (stream) stream.getTracks().forEach((t) => t.stop());
-      if (landmarkerInstance) try { landmarkerInstance.close(); } catch (e) {}
+      if (landmarkerInstance) try { landmarkerInstance.close(); } catch (e) { }
     };
   }, []);
 
@@ -1630,11 +1859,10 @@ function GameAirDrumming({
 
             <button
               onPointerDown={() => setBandPlaying(!bandPlaying)}
-              className={`flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold transition border shadow cursor-pointer ${
-                bandPlaying
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold transition border shadow cursor-pointer ${bandPlaying
                   ? "bg-gradient-to-r from-purple-600 to-pink-600 border-pink-400 text-white animate-pulse"
                   : "bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700"
-              }`}
+                }`}
             >
               <Music className="h-3.5 w-3.5" />
               <span>{bandPlaying ? "🎵 Band Music: ON" : "🎶 Play Band Music"}</span>
@@ -1707,9 +1935,8 @@ function GameAirDrumming({
                 {[0, 1, 2, 3, 4, 5, 6, 7].map((b) => (
                   <div
                     key={b}
-                    className={`w-2 h-2 rounded-full transition-all duration-75 ${
-                      currentBeat === b ? "bg-pink-400 scale-125 shadow-lg shadow-pink-500" : "bg-slate-800"
-                    }`}
+                    className={`w-2 h-2 rounded-full transition-all duration-75 ${currentBeat === b ? "bg-pink-400 scale-125 shadow-lg shadow-pink-500" : "bg-slate-800"
+                      }`}
                   />
                 ))}
               </div>
@@ -1740,11 +1967,10 @@ function GameAirDrumming({
           {/* 1. HI-HAT CYMBAL (TOP LEFT) */}
           <button
             onPointerDown={() => handlePadHit("hihat", "Hi-Hat Cymbal")}
-            className={`relative rounded-2xl border-2 transition-all transform active:scale-95 flex flex-col items-center justify-center p-2 overflow-hidden backdrop-blur-sm shadow-2xl cursor-pointer ${
-              activePad === "hihat"
+            className={`relative rounded-2xl border-2 transition-all transform active:scale-95 flex flex-col items-center justify-center p-2 overflow-hidden backdrop-blur-sm shadow-2xl cursor-pointer ${activePad === "hihat"
                 ? "bg-amber-500/40 border-amber-300 scale-105 shadow-amber-500/50"
                 : "bg-slate-900/60 border-amber-500/40 hover:border-amber-400 hover:bg-amber-950/30"
-            }`}
+              }`}
           >
             <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-amber-600 via-yellow-400 to-amber-200 border-4 border-amber-200 shadow-xl flex items-center justify-center text-slate-950 font-black text-xs uppercase tracking-wider transform hover:rotate-12 transition">
               🟡 Hi-Hat
@@ -1755,11 +1981,10 @@ function GameAirDrumming({
           {/* 2. CRASH CYMBAL (TOP CENTER) */}
           <button
             onPointerDown={() => handlePadHit("crash", "Crash Cymbal")}
-            className={`relative rounded-2xl border-2 transition-all transform active:scale-95 flex flex-col items-center justify-center p-2 overflow-hidden backdrop-blur-sm shadow-2xl cursor-pointer ${
-              activePad === "crash"
+            className={`relative rounded-2xl border-2 transition-all transform active:scale-95 flex flex-col items-center justify-center p-2 overflow-hidden backdrop-blur-sm shadow-2xl cursor-pointer ${activePad === "crash"
                 ? "bg-cyan-500/40 border-cyan-300 scale-105 shadow-cyan-500/50"
                 : "bg-slate-900/60 border-cyan-500/40 hover:border-cyan-400 hover:bg-cyan-950/30"
-            }`}
+              }`}
           >
             <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-cyan-600 via-teal-300 to-cyan-100 border-4 border-cyan-200 shadow-xl flex items-center justify-center text-slate-950 font-black text-xs uppercase tracking-wider transform hover:-rotate-12 transition">
               💥 Crash
@@ -1770,11 +1995,10 @@ function GameAirDrumming({
           {/* 3. RIDE CYMBAL (TOP RIGHT) */}
           <button
             onPointerDown={() => handlePadHit("ride", "Ride Cymbal")}
-            className={`relative rounded-2xl border-2 transition-all transform active:scale-95 flex flex-col items-center justify-center p-2 overflow-hidden backdrop-blur-sm shadow-2xl cursor-pointer ${
-              activePad === "ride"
+            className={`relative rounded-2xl border-2 transition-all transform active:scale-95 flex flex-col items-center justify-center p-2 overflow-hidden backdrop-blur-sm shadow-2xl cursor-pointer ${activePad === "ride"
                 ? "bg-yellow-500/40 border-yellow-300 scale-105 shadow-yellow-500/50"
                 : "bg-slate-900/60 border-yellow-500/40 hover:border-yellow-400 hover:bg-yellow-950/30"
-            }`}
+              }`}
           >
             <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-yellow-600 via-amber-300 to-amber-100 border-4 border-yellow-200 shadow-xl flex items-center justify-center text-slate-950 font-black text-xs uppercase tracking-wider transform hover:rotate-6 transition">
               🔔 Ride
@@ -1785,11 +2009,10 @@ function GameAirDrumming({
           {/* 4. SNARE DRUM (BOTTOM LEFT) */}
           <button
             onPointerDown={() => handlePadHit("snare", "Snare Drum")}
-            className={`relative rounded-2xl border-2 transition-all transform active:scale-95 flex flex-col items-center justify-center p-2 overflow-hidden backdrop-blur-sm shadow-2xl cursor-pointer ${
-              activePad === "snare"
+            className={`relative rounded-2xl border-2 transition-all transform active:scale-95 flex flex-col items-center justify-center p-2 overflow-hidden backdrop-blur-sm shadow-2xl cursor-pointer ${activePad === "snare"
                 ? "bg-rose-500/40 border-rose-300 scale-105 shadow-rose-500/50"
                 : "bg-slate-900/60 border-rose-500/40 hover:border-rose-400 hover:bg-rose-950/30"
-            }`}
+              }`}
           >
             <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-slate-200 via-rose-300 to-slate-100 border-4 border-rose-400 shadow-xl flex items-center justify-center text-slate-950 font-black text-xs uppercase tracking-wider">
               🔴 Snare
@@ -1800,11 +2023,10 @@ function GameAirDrumming({
           {/* 5. HIGH TOM (BOTTOM CENTER) */}
           <button
             onPointerDown={() => handlePadHit("tom_high", "High Tom")}
-            className={`relative rounded-2xl border-2 transition-all transform active:scale-95 flex flex-col items-center justify-center p-2 overflow-hidden backdrop-blur-sm shadow-2xl cursor-pointer ${
-              activePad === "tom_high"
+            className={`relative rounded-2xl border-2 transition-all transform active:scale-95 flex flex-col items-center justify-center p-2 overflow-hidden backdrop-blur-sm shadow-2xl cursor-pointer ${activePad === "tom_high"
                 ? "bg-teal-500/40 border-teal-300 scale-105 shadow-teal-500/50"
                 : "bg-slate-900/60 border-teal-500/40 hover:border-teal-400 hover:bg-teal-950/30"
-            }`}
+              }`}
           >
             <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-teal-600 via-cyan-400 to-teal-200 border-4 border-teal-200 shadow-xl flex items-center justify-center text-slate-950 font-black text-xs uppercase tracking-wider">
               🟡 High Tom
@@ -1815,11 +2037,10 @@ function GameAirDrumming({
           {/* 6. FLOOR TOM (BOTTOM RIGHT) */}
           <button
             onPointerDown={() => handlePadHit("tom_floor", "Floor Tom")}
-            className={`relative rounded-2xl border-2 transition-all transform active:scale-95 flex flex-col items-center justify-center p-2 overflow-hidden backdrop-blur-sm shadow-2xl cursor-pointer ${
-              activePad === "tom_floor"
+            className={`relative rounded-2xl border-2 transition-all transform active:scale-95 flex flex-col items-center justify-center p-2 overflow-hidden backdrop-blur-sm shadow-2xl cursor-pointer ${activePad === "tom_floor"
                 ? "bg-emerald-500/40 border-emerald-300 scale-105 shadow-emerald-500/50"
                 : "bg-slate-900/60 border-emerald-500/40 hover:border-emerald-400 hover:bg-emerald-950/30"
-            }`}
+              }`}
           >
             <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-emerald-700 via-teal-400 to-emerald-200 border-4 border-emerald-200 shadow-xl flex items-center justify-center text-slate-950 font-black text-xs uppercase tracking-wider">
               🟢 Floor Tom

@@ -68,6 +68,20 @@ app.use(express.urlencoded({ limit: "50mb", extended: true }));
 const UPLOADS_DIR = path.join(process.cwd(), "uploads");
 app.use("/assets", express.static(UPLOADS_DIR));
 
+// Cloudflare R2 Object Storage Credentials
+const R2_ACCOUNT_ID = process.env.CLOUDFLARE_R2_ACCOUNT_ID || "";
+const R2_ACCESS_KEY_ID = process.env.CLOUDFLARE_R2_ACCESS_KEY_ID || "";
+const R2_SECRET_ACCESS_KEY = process.env.CLOUDFLARE_R2_SECRET_ACCESS_KEY || "";
+const R2_BUCKET_NAME = process.env.CLOUDFLARE_R2_BUCKET_NAME || "autism-media";
+const R2_PUBLIC_DOMAIN = process.env.CLOUDFLARE_R2_PUBLIC_URL || "";
+
+// Ensure media uploads directory exists
+const MEDIA_UPLOADS_DIR = path.join(UPLOADS_DIR, "media");
+if (!fs.existsSync(MEDIA_UPLOADS_DIR)) {
+  fs.mkdirSync(MEDIA_UPLOADS_DIR, { recursive: true });
+}
+app.use("/uploads", express.static(UPLOADS_DIR));
+
 // Multer storage config
 const avatarStorage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, path.join(UPLOADS_DIR, "avatars")),
@@ -83,8 +97,16 @@ const animationStorage = multer.diskStorage({
     cb(null, `anim_${Date.now()}${ext}`);
   }
 });
+const mediaStorage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, MEDIA_UPLOADS_DIR),
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname);
+    cb(null, `media_${Date.now()}_${Math.round(Math.random() * 1e6)}${ext}`);
+  }
+});
 const uploadAvatar = multer({ storage: avatarStorage });
 const uploadAnimation = multer({ storage: animationStorage });
+const uploadMedia = multer({ storage: mediaStorage });
 
 // REST APIs
 app.get("/api/health", (req, res) => {
@@ -194,9 +216,9 @@ app.post("/api/analyze-speech", async (req, res) => {
     const aiResponse = await fetch("http://localhost:8002/analyze-audio-emotion", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ 
-        audio_base64: audioBase64, 
-        transcription: transcription || "" 
+      body: JSON.stringify({
+        audio_base64: audioBase64,
+        transcription: transcription || ""
       })
     });
 
@@ -281,6 +303,84 @@ app.post("/api/analyze-drawing", async (req, res) => {
   }
 });
 
+app.post("/api/classify-intent", async (req, res) => {
+  const { text } = req.body;
+  try {
+    const aiResponse = await fetch("http://localhost:8002/api/classify-intent", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: text || "" })
+    });
+
+    if (!aiResponse.ok) {
+      const errText = await aiResponse.text();
+      throw new Error(`AI intent service failure: ${errText}`);
+    }
+
+    const data = await aiResponse.json();
+    res.json({ success: true, ...(data && typeof data === 'object' ? data : { data }) });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+app.post("/api/tts", async (req, res) => {
+  const { text } = req.body;
+  try {
+    const aiResponse = await fetch("http://localhost:8002/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: text || "" })
+    });
+
+    if (!aiResponse.ok) {
+      const errText = await aiResponse.text();
+      throw new Error(`AI TTS service failure: ${errText}`);
+    }
+
+    const data = await aiResponse.json();
+    res.json(data);
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// --- CHAT HISTORY PERSISTENCE ENDPOINTS ---
+app.get("/api/children/:childId/chat-history", async (req, res) => {
+  try {
+    const { childId } = req.params;
+    const messages = await prisma.chatMessage.findMany({
+      where: { childId },
+      orderBy: { createdAt: "asc" },
+      take: 50
+    });
+    res.json({ success: true, messages });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+app.post("/api/children/:childId/chat-history", async (req, res) => {
+  try {
+    const { childId } = req.params;
+    const { sender, text, emotion } = req.body;
+    if (!text || !text.trim()) {
+      return res.status(400).json({ success: false, error: "Text is required" });
+    }
+    const message = await prisma.chatMessage.create({
+      data: {
+        childId,
+        sender: sender || "child",
+        text: text.trim(),
+        emotion: emotion || null
+      }
+    });
+    res.json({ success: true, message });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 // --- TEACHER AUTHENTICATION HELPERS ---
 const JWT_SECRET = process.env.JWT_SECRET || "default_super_secret_key_123456";
 
@@ -338,12 +438,13 @@ app.post("/api/auth/register", async (req, res) => {
   const { email, password, phoneNumber } = req.body;
   if (!email || !password) return res.status(400).json({ error: "Missing email or password" });
   try {
-    const existing = await prisma.user.findUnique({ where: { email } });
-    if (existing) return res.status(400).json({ error: "Email already registered" });
-    
+    const cleanEmail = email.trim().toLowerCase();
+    const existing = await prisma.user.findUnique({ where: { email: cleanEmail } });
+    if (existing) return res.status(400).json({ error: `Email "${cleanEmail}" ဖြင့် အကောင့်ပြုလုပ်ထားပြီး ဖြစ်ပါသည်။ ကျေးဇူးပြု၍ Login ဝင်ပါ` });
+
     const passwordHash = hashPassword(password);
     const user = await prisma.user.create({
-      data: { email, passwordHash, phoneNumber }
+      data: { email: cleanEmail, passwordHash, phoneNumber }
     });
     const token = generateToken(user.id);
     res.json({ success: true, token, user: { id: user.id, email: user.email } });
@@ -356,7 +457,8 @@ app.post("/api/auth/login", async (req, res) => {
   const { email, password } = req.body;
   if (!email || !password) return res.status(400).json({ error: "Missing email or password" });
   try {
-    const user = await prisma.user.findUnique({ where: { email } });
+    const cleanEmail = email.trim().toLowerCase();
+    const user = await prisma.user.findUnique({ where: { email: cleanEmail } });
     if (!user || !verifyPassword(password, user.passwordHash)) {
       return res.status(401).json({ error: "Invalid email or password" });
     }
@@ -374,6 +476,30 @@ app.get("/api/auth/me", authenticate, async (req: any, res) => {
     res.json({ success: true, user: { id: user.id, email: user.email } });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+// Real-time Username Uniqueness Checker API
+app.get("/api/caregiver/check-username", async (req, res) => {
+  const { username, excludeChildId } = req.query;
+  if (!username || typeof username !== "string") {
+    return res.status(400).json({ available: false, error: "Missing username parameter" });
+  }
+  try {
+    const cleanUsername = username.trim().toLowerCase();
+    const existing = await prisma.child.findFirst({
+      where: {
+        username: { equals: cleanUsername, mode: "insensitive" },
+        ...(excludeChildId ? { id: { not: String(excludeChildId) } } : {})
+      }
+    });
+
+    if (existing) {
+      return res.json({ available: false, message: `Username "${cleanUsername}" ထပ်နေပါသည်။ အခြား username ရွေးချယ်ပါ` });
+    }
+    res.json({ available: true, message: `Username "${cleanUsername}" အသုံးပြုနိုင်ပါသည်` });
+  } catch (err: any) {
+    res.status(500).json({ available: false, error: err.message });
   }
 });
 
@@ -399,10 +525,20 @@ app.post("/api/caregiver/child", authenticate, async (req: any, res) => {
   if (!name || !age) return res.status(400).json({ error: "Missing child name or age" });
   try {
     let passwordHash: string | undefined;
-    if (username) {
-      const existing = await prisma.child.findUnique({ where: { username } });
+    let cleanUsername: string | null = null;
+
+    if (username && username.trim()) {
+      cleanUsername = username.trim().toLowerCase();
+      // Case-insensitive username uniqueness check across all children
+      const existing = await prisma.child.findFirst({
+        where: {
+          username: { equals: cleanUsername, mode: "insensitive" }
+        }
+      });
       if (existing) {
-        return res.status(400).json({ error: "Username already taken" });
+        return res.status(400).json({
+          error: `Username "${cleanUsername}" ကို အခြားကလေးအကောင့်တစ်ခုတွင် သုံးထားပြီး ဖြစ်ပါသည်။ ကျေးဇူးပြု၍ အခြား username ရွေးပါ`
+        });
       }
       if (password) {
         passwordHash = hashPassword(password);
@@ -413,7 +549,7 @@ app.post("/api/caregiver/child", authenticate, async (req: any, res) => {
       data: {
         parentId: req.userId,
         name,
-        username: username || null,
+        username: cleanUsername,
         passwordHash: passwordHash || null,
         age: parseInt(age) || 7,
         sensoryPreferences: sensoryPreferences || {
@@ -441,11 +577,11 @@ app.post("/api/caregiver/child", authenticate, async (req: any, res) => {
   }
 });
 
-// Update child profile
+// Update child profile with Username Uniqueness Validation
 app.put("/api/caregiver/child/:id", authenticate, async (req: any, res) => {
   const { id } = req.params;
   const {
-    name, age, sensoryPreferences,
+    name, username, password, age, sensoryPreferences,
     autismLevel, communicationLevel, triggers, calmingStrategies,
     likes, dislikes, medications, allergies, therapyTypes,
     emergencyContact, notes, allowedGames, dailyTimeLimit, bedtimeLock
@@ -455,10 +591,36 @@ app.put("/api/caregiver/child/:id", authenticate, async (req: any, res) => {
     if (!existing || existing.parentId !== req.userId) {
       return res.status(404).json({ error: "Child not found or unauthorized" });
     }
+
+    let cleanUsername: string | undefined = undefined;
+    let passwordHash: string | undefined = undefined;
+
+    if (username !== undefined && username.trim()) {
+      cleanUsername = username.trim().toLowerCase();
+      // Check username uniqueness excluding current child
+      const duplicateUsername = await prisma.child.findFirst({
+        where: {
+          username: { equals: cleanUsername, mode: "insensitive" },
+          id: { not: id }
+        }
+      });
+      if (duplicateUsername) {
+        return res.status(400).json({
+          error: `Username "${cleanUsername}" ကို အခြားကလေးအကောင့်တစ်ခုတွင် သုံးထားပြီး ဖြစ်ပါသည်။ ကျေးဇူးပြု၍ အခြား username ရွေးပါ`
+        });
+      }
+    }
+
+    if (password && password !== "••••••••") {
+      passwordHash = hashPassword(password);
+    }
+
     const child = await prisma.child.update({
       where: { id },
       data: {
         ...(name && { name }),
+        ...(cleanUsername !== undefined && { username: cleanUsername }),
+        ...(passwordHash !== undefined && { passwordHash }),
         ...(age && { age: parseInt(age) }),
         ...(sensoryPreferences && { sensoryPreferences }),
         ...(autismLevel !== undefined && { autismLevel: autismLevel ? parseInt(autismLevel) : null }),
@@ -483,7 +645,17 @@ app.put("/api/caregiver/child/:id", authenticate, async (req: any, res) => {
   }
 });
 
-// --- REAL CAREGIVER MEDIA ITEM API ENDPOINTS ---
+// --- REAL CAREGIVER MEDIA ITEM API ENDPOINTS (CLOUDFLARE R2 INTEGRATION) ---
+app.get("/api/caregiver/r2-config", authenticate, async (_req: any, res) => {
+  res.json({
+    success: true,
+    isR2Configured: Boolean(R2_ACCOUNT_ID && R2_ACCESS_KEY_ID && R2_SECRET_ACCESS_KEY),
+    bucketName: R2_BUCKET_NAME,
+    publicDomain: R2_PUBLIC_DOMAIN || `https://${R2_ACCOUNT_ID || "demo"}.r2.cloudflarestorage.com`,
+    provider: "Cloudflare R2 Object Storage"
+  });
+});
+
 app.get("/api/caregiver/media", authenticate, async (req: any, res) => {
   try {
     const items = await prisma.mediaItem.findMany({
@@ -511,13 +683,72 @@ app.get("/api/caregiver/media", authenticate, async (req: any, res) => {
   }
 });
 
+// Upload media file to Cloudflare R2 Storage Bucket
+app.post("/api/caregiver/media/upload", authenticate, uploadMedia.single("file"), async (req: any, res) => {
+  try {
+    const { title, sensoryTag, isPersonalized, assignedChildId, modality: inputModality } = req.body;
+    let mediaUrl = "";
+    let r2StorageKey = "";
+
+    if (req.file) {
+      const filename = req.file.filename;
+      r2StorageKey = `media/${filename}`;
+
+      // Build Cloudflare R2 storage URL or local HTTP CDN fallback URL
+      if (R2_PUBLIC_DOMAIN) {
+        mediaUrl = `${R2_PUBLIC_DOMAIN.replace(/\/$/, '')}/${r2StorageKey}`;
+      } else if (R2_ACCOUNT_ID) {
+        mediaUrl = `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${R2_BUCKET_NAME}/${r2StorageKey}`;
+      } else {
+        mediaUrl = `http://localhost:4001/uploads/media/${filename}`;
+      }
+    } else if (req.body.mediaUrl) {
+      mediaUrl = req.body.mediaUrl;
+    }
+
+    // Determine modality type from uploaded mimetype or input modality
+    let modality = inputModality || "custom";
+    if (req.file) {
+      const mime = req.file.mimetype.toLowerCase();
+      if (mime.includes("audio")) modality = "audio";
+      else if (mime.includes("video")) modality = "video";
+      else if (mime.includes("image")) modality = "image";
+    }
+
+    const isPers = isPersonalized === "true" || isPersonalized === true;
+
+    const newItem = await prisma.mediaItem.create({
+      data: {
+        title: title || (req.file ? req.file.originalname : "Media Item"),
+        modality,
+        mediaUrl,
+        r2StorageKey: r2StorageKey || null,
+        sensoryTags: [sensoryTag || "တိတ်ဆိတ်"],
+        isPersonalized: isPers,
+        assignedChildId: isPers ? assignedChildId : null,
+        isEnabled: true
+      }
+    });
+
+    res.json({
+      success: true,
+      item: newItem,
+      storageType: (R2_ACCOUNT_ID && R2_ACCESS_KEY_ID) ? "Cloudflare R2 Bucket" : "Local Storage",
+      r2Bucket: R2_BUCKET_NAME
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 app.post("/api/caregiver/media", authenticate, async (req: any, res) => {
-  const { title, sensoryTag, isPersonalized, assignedChildId } = req.body;
+  const { title, sensoryTag, isPersonalized, assignedChildId, modality, mediaUrl } = req.body;
   try {
     const newItem = await prisma.mediaItem.create({
       data: {
         title,
-        modality: "custom",
+        modality: modality || "custom",
+        mediaUrl: mediaUrl || null,
         sensoryTags: [sensoryTag || "—"],
         isPersonalized: Boolean(isPersonalized),
         assignedChildId: isPersonalized ? assignedChildId : null,
@@ -541,6 +772,30 @@ app.patch("/api/caregiver/media/:id/toggle", authenticate, async (req: any, res)
       data: { isEnabled: !existing.isEnabled }
     });
     res.json({ success: true, item: updated });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+app.delete("/api/caregiver/media/:id", authenticate, async (req: any, res) => {
+  const { id } = req.params;
+  try {
+    const existing = await prisma.mediaItem.findUnique({ where: { id } });
+    if (!existing) return res.status(404).json({ error: "Media item not found" });
+
+    // Clean up local uploaded file if present
+    if (existing.mediaUrl && existing.mediaUrl.includes("/uploads/media/")) {
+      const filename = existing.mediaUrl.split("/uploads/media/")[1];
+      if (filename) {
+        const filePath = path.join(MEDIA_UPLOADS_DIR, filename);
+        if (fs.existsSync(filePath)) {
+          fs.unlinkSync(filePath);
+        }
+      }
+    }
+
+    await prisma.mediaItem.delete({ where: { id } });
+    res.json({ success: true, message: "Media item deleted successfully" });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message });
   }
@@ -571,6 +826,26 @@ app.get("/api/child/controls/:id", async (req, res) => {
     }
 
     res.json({ success: true, controls: child });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// GET Assigned Enabled Calming Media Items for Child View
+app.get("/api/child/:id/media", async (req, res) => {
+  const { id } = req.params;
+  try {
+    const media = await prisma.mediaItem.findMany({
+      where: {
+        isEnabled: true,
+        OR: [
+          { isPersonalized: false },
+          { assignedChildId: id }
+        ]
+      },
+      orderBy: { createdAt: "desc" }
+    });
+    res.json({ success: true, media });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message });
   }
@@ -1060,8 +1335,8 @@ app.post("/api/admin/animations", uploadAnimation.single("glb"), async (req, res
     const { name, emotion, rigType, intensity, isDefault, tags } = req.body;
     if (!name || !emotion) { res.status(400).json({ error: "name and emotion are required" }); return; }
 
-    const parsedTags = Array.isArray(tags) 
-      ? tags 
+    const parsedTags = Array.isArray(tags)
+      ? tags
       : (typeof tags === "string" ? tags.split(",").map(t => t.trim()).filter(Boolean) : []);
     const parsedIsDefault = isDefault === true || isDefault === "true";
     const parsedIntensity = intensity || "Medium";

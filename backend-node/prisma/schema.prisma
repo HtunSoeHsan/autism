@@ -53,20 +53,22 @@ model Child {
   routines           Routine[]
   mediaFeedbacks     MediaFeedback[]
   caregiverAlerts    CaregiverAlert[]
+  chatMessages       ChatMessage[]
 }
 
 model MediaItem {
-  id             String          @id @default(uuid())
-  title          String
-  modality       String          // "breathing", "rain_sounds", "nature_video", "lofi_music", "avatar_anim", "game", "tactile_play", "family_media", "silence"
-  mediaUrl       String?
-  sensoryTags    Json            // ["loud", "bright_flashing", "fast_tempo"]
-  isPersonalized Boolean         @default(false)
+  id              String          @id @default(uuid())
+  title           String
+  modality        String          // "breathing", "rain_sounds", "nature_video", "lofi_music", "avatar_anim", "game", "tactile_play", "family_media", "silence"
+  mediaUrl        String?
+  r2StorageKey    String?
+  sensoryTags     Json            // ["loud", "bright_flashing", "fast_tempo"]
+  isPersonalized  Boolean         @default(false)
   assignedChildId String?
-  isEnabled      Boolean         @default(true)
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
-  feedbacks      MediaFeedback[]
+  isEnabled       Boolean         @default(true)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  feedbacks       MediaFeedback[]
 }
 
 model MediaFeedback {
@@ -175,3 +177,12 @@ model spatial_ref_sys {
   proj4text String? @db.VarChar(2048)
 }
 
+model ChatMessage {
+  id        String   @id @default(uuid())
+  childId   String
+  sender    String   // "companion" | "child"
+  text      String
+  emotion   String?
+  createdAt DateTime @default(now())
+  child     Child    @relation(fields: [childId], references: [id], onDelete: Cascade)
+}
