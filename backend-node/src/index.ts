@@ -8,6 +8,7 @@ import crypto from "crypto";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
+import { initTelegramBot, sendTelegramAlert } from "./services/telegramBot";
 
 dotenv.config();
 
@@ -49,6 +50,7 @@ async function seedDefaultChild() {
   }
 }
 seedDefaultChild();
+initTelegramBot(prisma);
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
@@ -363,7 +365,7 @@ app.get("/api/children/:childId/chat-history", async (req, res) => {
 app.post("/api/children/:childId/chat-history", async (req, res) => {
   try {
     const { childId } = req.params;
-    const { sender, text, emotion } = req.body;
+    const { sender, text, emotion, isDangerous, aiResponse, alertType } = req.body;
     if (!text || !text.trim()) {
       return res.status(400).json({ success: false, error: "Text is required" });
     }
@@ -375,7 +377,243 @@ app.post("/api/children/:childId/chat-history", async (req, res) => {
         emotion: emotion || null
       }
     });
+
+    // If marked as dangerous during chat, automatically trigger urgent alert & Telegram push notification
+    if (isDangerous && sender === "child") {
+      try {
+        const alert = await prisma.caregiverAlert.create({
+          data: {
+            childId,
+            alertType: alertType || "DANGEROUS_CONTENT",
+            anxietyScore: 0.95,
+            severity: "CRITICAL",
+            triggeredMessage: text.trim(),
+            aiResponse: aiResponse || null,
+            isTelegramNotified: false
+          }
+        });
+        const notified = await sendTelegramAlert(childId, alertType || "DANGEROUS_CONTENT", text.trim(), aiResponse || "", "CRITICAL");
+        if (notified) {
+          await prisma.caregiverAlert.update({ where: { id: alert.id }, data: { isTelegramNotified: true } });
+        }
+      } catch (err) {
+        console.error("Auto Telegram alert error:", err);
+      }
+    }
+
     res.json({ success: true, message });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// --- TELEGRAM PAIRING & CRISIS ALERT ENDPOINTS ---
+app.post("/api/parents/telegram-pairing-code", async (req, res) => {
+  try {
+    const { parentId } = req.body;
+    let user = null;
+
+    if (parentId) {
+      user = await prisma.user.findUnique({ where: { id: parentId } });
+    }
+    if (!user) {
+      user = await prisma.user.findFirst();
+    }
+    if (!user) {
+      return res.status(404).json({ success: false, error: "Parent user not found" });
+    }
+
+    const randomNum = Math.floor(1000 + Math.random() * 9000);
+    const pairingCode = `AUT-${randomNum}`;
+    const expiry = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        telegramPairCode: pairingCode,
+        telegramPairExpiry: expiry
+      }
+    });
+
+    const botUsername = process.env.TELEGRAM_BOT_USERNAME || "AutismCaregiverAssistantBot";
+    const deepLink = `https://t.me/${botUsername}?start=pair_${pairingCode}`;
+
+    res.json({
+      success: true,
+      pairingCode,
+      botUsername,
+      deepLink,
+      expiresInMinutes: 10
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+app.post("/api/parents/telegram-link-by-code", async (req, res) => {
+  try {
+    const { code, chatId } = req.body;
+    if (!code || !chatId) {
+      return res.status(400).json({ success: false, error: "code and chatId required" });
+    }
+
+    const formattedCode = code.toUpperCase().trim();
+    const parentUser = await prisma.user.findFirst({
+      where: {
+        telegramPairCode: formattedCode,
+        telegramPairExpiry: { gt: new Date() }
+      },
+      include: { children: true }
+    });
+
+    if (!parentUser) {
+      return res.json({ success: false, error: "EXPIRED_OR_INVALID_CODE" });
+    }
+
+    await prisma.user.update({
+      where: { id: parentUser.id },
+      data: {
+        telegramChatId: chatId.toString(),
+        telegramPairCode: null,
+        telegramPairExpiry: null,
+        isTelegramAlertEnabled: true
+      }
+    });
+
+    const childNames = parentUser.children.map(c => c.name).join(", ") || "သင့်ကလေး";
+    res.json({ success: true, childNames });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+app.post("/api/parents/telegram-parent-context", async (req, res) => {
+  try {
+    const { chatId } = req.body;
+    if (!chatId) {
+      return res.status(400).json({ success: false, error: "chatId required" });
+    }
+
+    const parentUser = await prisma.user.findUnique({
+      where: { telegramChatId: chatId.toString() },
+      include: { children: true }
+    });
+
+    if (!parentUser) {
+      return res.json({ success: false, isLinked: false });
+    }
+
+    let targetChildren = parentUser.children;
+    if (!targetChildren || targetChildren.length === 0) {
+      targetChildren = await prisma.child.findMany();
+    } else {
+      const allChildren = await prisma.child.findMany();
+      for (const c of allChildren) {
+        if (!targetChildren.some(existing => existing.id === c.id)) {
+          targetChildren.push(c);
+        }
+      }
+    }
+
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
+    const childrenData = [];
+    for (const child of targetChildren) {
+      const activities = await prisma.activityLog.findMany({
+        where: { childId: child.id, createdAt: { gte: todayStart } },
+        take: 10
+      });
+      const emotions = await prisma.emotionLog.findMany({
+        where: { childId: child.id, createdAt: { gte: todayStart } },
+        take: 10
+      });
+      const chatMessages = await prisma.chatMessage.findMany({
+        where: { childId: child.id, createdAt: { gte: todayStart } },
+        take: 15,
+        orderBy: { createdAt: "desc" }
+      });
+      const alerts = await prisma.caregiverAlert.findMany({
+        where: { childId: child.id, createdAt: { gte: todayStart } },
+        take: 5
+      });
+
+      childrenData.push({
+        child_id: child.id,
+        child_name: child.name,
+        activities,
+        emotions,
+        chat_messages: chatMessages,
+        alerts
+      });
+    }
+
+    res.json({ success: true, isLinked: true, children: childrenData });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+app.get("/api/parents/telegram-status", async (req, res) => {
+  try {
+    const { parentId } = req.query;
+    let user = null;
+    if (parentId && typeof parentId === "string") {
+      user = await prisma.user.findUnique({ where: { id: parentId } });
+    }
+    if (!user) {
+      user = await prisma.user.findFirst();
+    }
+    if (!user) {
+      return res.json({ success: true, isLinked: false });
+    }
+
+    res.json({
+      success: true,
+      isLinked: !!user.telegramChatId,
+      telegramChatId: user.telegramChatId ? `${user.telegramChatId.substring(0, 4)}****` : null,
+      isAlertEnabled: user.isTelegramAlertEnabled
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+app.post("/api/alerts/crisis-trigger", async (req, res) => {
+  try {
+    const { childId, alertType, triggeredMessage, aiResponse, severity } = req.body;
+    if (!childId || !triggeredMessage) {
+      return res.status(400).json({ success: false, error: "childId and triggeredMessage required" });
+    }
+
+    const alert = await prisma.caregiverAlert.create({
+      data: {
+        childId,
+        alertType: alertType || "DANGEROUS_CONTENT",
+        anxietyScore: 0.95,
+        severity: severity || "CRITICAL",
+        triggeredMessage,
+        aiResponse: aiResponse || null,
+        isTelegramNotified: false
+      }
+    });
+
+    const isNotified = await sendTelegramAlert(
+      childId,
+      alertType || "DANGEROUS_CONTENT",
+      triggeredMessage,
+      aiResponse || "",
+      severity || "CRITICAL"
+    );
+
+    if (isNotified) {
+      await prisma.caregiverAlert.update({
+        where: { id: alert.id },
+        data: { isTelegramNotified: true }
+      });
+    }
+
+    res.json({ success: true, alert, isNotified });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message });
   }
@@ -1512,6 +1750,18 @@ app.patch("/api/children/:id/avatar", async (req, res) => {
     res.json({ success: true, child });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+// Get public list of all children (for profile selector)
+app.get("/api/children", async (req, res) => {
+  try {
+    const children = await prisma.child.findMany({
+      orderBy: { createdAt: "desc" }
+    });
+    res.json({ success: true, children });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 

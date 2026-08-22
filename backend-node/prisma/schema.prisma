@@ -8,13 +8,17 @@ datasource db {
 }
 
 model User {
-  id           String   @id @default(uuid())
-  email        String   @unique
-  passwordHash String
-  phoneNumber  String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  children     Child[]
+  id                     String    @id @default(uuid())
+  email                  String    @unique
+  passwordHash           String
+  phoneNumber            String?
+  telegramChatId         String?   @unique
+  telegramPairCode       String?
+  telegramPairExpiry     DateTime?
+  isTelegramAlertEnabled Boolean   @default(true)
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+  children               Child[]
 }
 
 model Child {
@@ -83,13 +87,17 @@ model MediaFeedback {
 }
 
 model CaregiverAlert {
-  id          String   @id @default(uuid())
-  childId     String
-  child       Child    @relation(fields: [childId], references: [id], onDelete: Cascade)
-  alertType   String   // "MELTDOWN_PROLONGED", "HIGH_ANXIETY"
-  anxietyScore Float
-  isResolved  Boolean  @default(false)
-  createdAt   DateTime @default(now())
+  id                 String   @id @default(uuid())
+  childId            String
+  child              Child    @relation(fields: [childId], references: [id], onDelete: Cascade)
+  alertType          String   // "MELTDOWN_PROLONGED", "HIGH_ANXIETY", "DANGEROUS_CONTENT"
+  anxietyScore       Float
+  severity           String   @default("HIGH") // "LOW", "MEDIUM", "HIGH", "CRITICAL"
+  triggeredMessage   String?
+  aiResponse         String?
+  isTelegramNotified Boolean  @default(false)
+  isResolved         Boolean  @default(false)
+  createdAt          DateTime @default(now())
 }
 
 model EmotionLog {

@@ -61,9 +61,15 @@ export default function CaregiverPortal() {
   const [children, setChildren] = useState<ChildProfile[]>([]);
   const [mediaList, setMediaList] = useState<MediaItem[]>([]);
   const [selectedChildId, setSelectedChildId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"overview" | "profile" | "trend" | "logs">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "profile" | "trend" | "logs" | "telegram">("overview");
   const [selectedChildFilter, setSelectedChildFilter] = useState<string>("ALL");
-  const [mainNav, setMainNav] = useState<"children" | "media" | "games" | "burnout">("children");
+  const [mainNav, setMainNav] = useState<"children" | "media" | "games" | "burnout" | "telegram">("children");
+
+  // Telegram Bot Pairing State
+  const [telegramPairingCode, setTelegramPairingCode] = useState<string | null>(null);
+  const [telegramDeepLink, setTelegramDeepLink] = useState<string | null>(null);
+  const [isTelegramLinked, setIsTelegramLinked] = useState<boolean>(false);
+  const [isGeneratingCode, setIsGeneratingCode] = useState<boolean>(false);
 
   // Modal State for Adding New Media & Cloudflare R2 Uploads
   const [isAddMediaOpen, setIsAddMediaOpen] = useState(false);
@@ -114,7 +120,39 @@ export default function CaregiverPortal() {
   const [childModalError, setChildModalError] = useState("");
   const [childModalLoading, setChildModalLoading] = useState(false);
 
+  const fetchTelegramStatus = async () => {
+    try {
+      const res = await fetch("http://localhost:4001/api/parents/telegram-status");
+      const data = await res.json();
+      if (data.success) {
+        setIsTelegramLinked(data.isLinked);
+      }
+    } catch (e) {
+      console.error("Fetch Telegram status error:", e);
+    }
+  };
+
+  const handleGenerateTelegramCode = async () => {
+    setIsGeneratingCode(true);
+    try {
+      const res = await fetch("http://localhost:4001/api/parents/telegram-pairing-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" }
+      });
+      const data = await res.json();
+      if (data.success) {
+        setTelegramPairingCode(data.pairingCode);
+        setTelegramDeepLink(data.deepLink);
+      }
+    } catch (e) {
+      console.error("Generate Telegram code error:", e);
+    } finally {
+      setIsGeneratingCode(false);
+    }
+  };
+
   useEffect(() => {
+    fetchTelegramStatus();
     const token = localStorage.getItem("teacher_token");
     if (!token) {
       router.push("/caregiver-portal/login");
@@ -607,6 +645,15 @@ export default function CaregiverPortal() {
               >
                 <Heart className="h-4 w-4 text-rose-400" />
                 <span>မိသားစု ပံ့ပိုးမှု</span>
+              </button>
+
+              <button
+                onClick={() => { setMainNav("telegram"); setIsAddChildOpen(false); setSelectedChildId(null); }}
+                className={`w-full p-2.5 rounded-xl flex items-center gap-3 text-xs font-semibold transition ${mainNav === "telegram" ? "bg-[#282828] text-white border border-[#383838]" : "text-slate-400 hover:text-slate-200"
+                  }`}
+              >
+                <MessageSquare className="h-4 w-4 text-cyan-400" />
+                <span>📱 Telegram Bot & Notis</span>
               </button>
             </nav>
           </div>
@@ -1635,6 +1682,81 @@ export default function CaregiverPortal() {
                       </div>
                     </div>
                   )}
+
+                  {activeTab === "telegram" && (
+                    <div className="space-y-6">
+                      <div className="p-6 bg-gradient-to-r from-blue-950/40 via-indigo-950/40 to-purple-950/40 border border-blue-800/30 rounded-3xl space-y-4">
+                        <div className="flex items-center gap-3">
+                          <div className="p-3 bg-blue-600/20 text-blue-400 rounded-2xl">
+                            <MessageSquare className="h-6 w-6" />
+                          </div>
+                          <div>
+                            <h3 className="text-lg font-bold text-slate-100">Telegram Parent Bot & Dangerous Content Alerts</h3>
+                            <p className="text-xs text-slate-400">
+                              Telegram Bot နှင့် ချိတ်ဆက်ထားခြင်းဖြင့် ကလေး၏ နေ့စဉ် လှုပ်ရှားမှုများကို မေးမြန်းနိုင်ပြီး အန္တရာယ်ရှိပါက အရေးပေါ် Noti ရရှိပါမည်။
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="pt-2 flex items-center justify-between border-t border-slate-800">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-semibold text-slate-400">ချိတ်ဆက်မှု အခြေအနေ:</span>
+                            {isTelegramLinked ? (
+                              <span className="px-3 py-1 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-full text-xs font-bold flex items-center gap-1">
+                                <CheckCircle2 className="h-3.5 w-3.5" /> Telegram ချိတ်ဆက်ပြီးပါပြီ
+                              </span>
+                            ) : (
+                              <span className="px-3 py-1 bg-amber-500/20 text-amber-400 border border-amber-500/30 rounded-full text-xs font-bold flex items-center gap-1">
+                                <XCircle className="h-3.5 w-3.5" /> မချိတ်ဆက်ရသေးပါ
+                              </span>
+                            )}
+                          </div>
+
+                          <button
+                            onClick={handleGenerateTelegramCode}
+                            disabled={isGeneratingCode}
+                            className="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-lg shadow-blue-600/30"
+                          >
+                            {isGeneratingCode ? "Generating..." : "⚡ Pairing Code / Link ရယူမည်"}
+                          </button>
+                        </div>
+                      </div>
+
+                      {telegramPairingCode && (
+                        <div className="p-6 bg-[#18181b] border border-blue-500/40 rounded-3xl space-y-4">
+                          <h4 className="text-sm font-bold text-blue-300">📱 Telegram Bot တွင် ချိတ်ဆက်ရန် လမ်းညွှန်:</h4>
+                          
+                          <div className="flex items-center justify-between bg-black/40 p-4 rounded-2xl border border-slate-800">
+                            <div>
+                              <span className="text-xs text-slate-400 font-semibold uppercase">သင့် Pairing Code:</span>
+                              <p className="text-3xl font-extrabold text-blue-400 tracking-wider mt-1">{telegramPairingCode}</p>
+                              <span className="text-[11px] text-amber-400">⏱️ သက်တမ်း ၁၀ မိနစ် ရပါသည်</span>
+                            </div>
+
+                            {telegramDeepLink && (
+                              <a
+                                href={telegramDeepLink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="px-6 py-3 bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-400 hover:to-indigo-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-lg"
+                              >
+                                🚀 1-Click Direct Open Telegram
+                              </a>
+                            )}
+                          </div>
+
+                          <div className="p-4 bg-slate-900/80 rounded-2xl space-y-2 text-xs text-slate-300">
+                            <p className="font-bold text-slate-200">အသုံးပြုပုံ အဆင့်များ:</p>
+                            <ol className="list-decimal list-inside space-y-1 text-slate-400">
+                              <li>အထက်ပါ <b>"1-Click Direct Open Telegram"</b> ကို နှိပ်ပါ သို့မဟုတ် Telegram တွင် <code>@AutismCompanionBot</code> ကို ရှာပါ။</li>
+                              <li>Telegram Bot ထံတွင် <code className="bg-slate-800 px-2 py-0.5 rounded text-blue-300">/pair {telegramPairingCode}</code> ဟု ရိုက်ထည့်ပါ။</li>
+                              <li>ချိတ်ဆက်မှု အောင်မြင်ပါက နေ့စဉ် အချက်အလက်များ မေးမြန်းနိုင်ပြီး အရေးပေါ် သတိပေးချက်များ တန်းဝင်လာပါမည်။</li>
+                            </ol>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -1667,6 +1789,94 @@ export default function CaregiverPortal() {
                   <button className="mt-2 px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-xs font-bold transition">စတင်မည်</button>
                 </div>
               </div>
+            </div>
+          )}
+
+          {/* SCREEN: TELEGRAM BOT & NOTIFICATIONS MANAGEMENT (GLOBAL PARENT LEVEL) */}
+          {mainNav === "telegram" && (
+            <div className="space-y-6 max-w-4xl animate-fade-in">
+              <div className="flex items-center justify-between border-b border-[#2e2e2e] pb-4">
+                <div>
+                  <h1 className="text-xl font-bold text-slate-100 flex items-center gap-2">
+                    <MessageSquare className="h-6 w-6 text-cyan-400" />
+                    Telegram Parent Bot & Dangerous Content Alerts
+                  </h1>
+                  <p className="text-xs text-slate-400 mt-1">
+                    မိဘအကောင့်တစ်ဦးတည်းဖြင့် ကလေးများအားလုံး ({children.map(c => c.name).join(", ") || "သင့်ကလေးများ"}) ၏ နေ့စဉ် လှုပ်ရှားမှုများကို မေးမြန်းနိုင်ပြီး အရေးပေါ် သတိပေးချက်များကို ချက်ချင်း လက်ခံရရှိနိုင်ပါသည်။
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-6 bg-gradient-to-r from-blue-950/40 via-indigo-950/40 to-purple-950/40 border border-blue-800/30 rounded-3xl space-y-4">
+                <div className="flex items-center gap-3">
+                  <div className="p-3 bg-blue-600/20 text-blue-400 rounded-2xl">
+                    <MessageSquare className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-bold text-slate-100">Telegram Bot ချိတ်ဆက်မှု အခြေအနေ</h3>
+                    <p className="text-xs text-slate-400">
+                      Bot အမည်: <code className="text-cyan-300 bg-slate-900 px-2 py-0.5 rounded">@AutismCaregiverAssistantBot</code>
+                    </p>
+                  </div>
+                </div>
+
+                <div className="pt-2 flex items-center justify-between border-t border-slate-800">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold text-slate-400">ချိတ်ဆက်မှု အခြေအနေ:</span>
+                    {isTelegramLinked ? (
+                      <span className="px-3 py-1 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-full text-xs font-bold flex items-center gap-1">
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Telegram ချိတ်ဆက်ပြီးပါပြီ
+                      </span>
+                    ) : (
+                      <span className="px-3 py-1 bg-amber-500/20 text-amber-400 border border-amber-500/30 rounded-full text-xs font-bold flex items-center gap-1">
+                        <XCircle className="h-3.5 w-3.5" /> မချိတ်ဆက်ရသေးပါ
+                      </span>
+                    )}
+                  </div>
+
+                  <button
+                    onClick={handleGenerateTelegramCode}
+                    disabled={isGeneratingCode}
+                    className="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-lg shadow-blue-600/30"
+                  >
+                    {isGeneratingCode ? "Generating..." : "⚡ Pairing Code / Link ရယူမည်"}
+                  </button>
+                </div>
+              </div>
+
+              {telegramPairingCode && (
+                <div className="p-6 bg-[#18181b] border border-blue-500/40 rounded-3xl space-y-4">
+                  <h4 className="text-sm font-bold text-blue-300">📱 Telegram Bot တွင် ချိတ်ဆက်ရန် လမ်းညွှန်:</h4>
+                  
+                  <div className="flex items-center justify-between bg-black/40 p-4 rounded-2xl border border-slate-800">
+                    <div>
+                      <span className="text-xs text-slate-400 font-semibold uppercase">သင့် Pairing Code:</span>
+                      <p className="text-3xl font-extrabold text-blue-400 tracking-wider mt-1">{telegramPairingCode}</p>
+                      <span className="text-[11px] text-amber-400">⏱️ သက်တမ်း ၁၀ မိနစ် ရပါသည်</span>
+                    </div>
+
+                    {telegramDeepLink && (
+                      <a
+                        href={telegramDeepLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-6 py-3 bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-400 hover:to-indigo-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-lg"
+                      >
+                        🚀 1-Click Direct Open Telegram
+                      </a>
+                    )}
+                  </div>
+
+                  <div className="p-4 bg-slate-900/80 rounded-2xl space-y-2 text-xs text-slate-300">
+                    <p className="font-bold text-slate-200">အသုံးပြုပုံ အဆင့်များ:</p>
+                    <ol className="list-decimal list-inside space-y-1 text-slate-400">
+                      <li>အထက်ပါ <b>"1-Click Direct Open Telegram"</b> ကို နှိပ်ပါ သို့မဟုတ် Telegram တွင် <code>@AutismCaregiverAssistantBot</code> ကို ရှာပါ။</li>
+                      <li>Telegram Bot ထံတွင် <code className="bg-slate-800 px-2 py-0.5 rounded text-blue-300">/pair {telegramPairingCode}</code> ဟု ရိုက်ထည့်ပါ။</li>
+                      <li>ချိတ်ဆက်မှု အောင်မြင်ပါက ကလေးများအားလုံး၏ နေ့စဉ် အချက်အလက်များ မေးမြန်းနိုင်ပြီး အရေးပေါ် သတိပေးချက်များ တန်းဝင်လာပါမည်။</li>
+                    </ol>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

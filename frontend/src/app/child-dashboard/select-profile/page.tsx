@@ -27,40 +27,27 @@ export default function SelectProfilePage() {
   }, []);
 
   const fetchChildren = async () => {
-    const token = localStorage.getItem("teacher_token");
-    
-    // Default development fallback
-    const fallbackChildren = [
+    try {
+      const res = await fetch("http://localhost:4001/api/children");
+      const data = await res.json();
+      if (res.ok && data.success && data.children.length > 0) {
+        setChildren(data.children);
+        return;
+      }
+    } catch (err) {
+      console.error("Fetch children failed, using fallback:", err);
+    } finally {
+      setLoading(false);
+    }
+
+    setChildren([
       {
         id: "sample-child-id-123",
         name: "Aung Aung",
         age: 7,
         sensoryPreferences: { avatarType: "bear" as const, colorPreference: "cool" as const }
       }
-    ];
-
-    if (!token) {
-      setChildren(fallbackChildren);
-      setLoading(false);
-      return;
-    }
-
-    try {
-      const res = await fetch("http://localhost:4001/api/caregiver/children", {
-        headers: { "Authorization": `Bearer ${token}` }
-      });
-      const data = await res.json();
-      if (res.ok && data.success && data.children.length > 0) {
-        setChildren(data.children);
-      } else {
-        setChildren(fallbackChildren);
-      }
-    } catch (err) {
-      console.error("Fetch children failed, using fallback:", err);
-      setChildren(fallbackChildren);
-    } finally {
-      setLoading(false);
-    }
+    ]);
   };
 
   const handleSelectChild = (childId: string) => {

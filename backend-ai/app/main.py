@@ -915,12 +915,28 @@ def _generate_recommendation_cards(text: str, keywords: list, sequence: list) ->
 
 class IntentRequest(BaseModel):
     text: str
+    child_id: str = "sample-child-id-123"
     blacklist_triggers: List[str] = []
+
+DANGEROUS_PATTERNS = [
+    "သေချင်", "သေချင်တယ်", "သေမလို့", "သေမယ်", "သေကြောင်း", "အသက်မရှင်ချင်", "သေချင်လို့",
+    "ငါ့ကိုယ်ငါ", "နာအောင်လုပ်", "နာကျင်အောင်", "ကိုယ့်ကိုယ်ကို", "သေအောင်", "သတ်မယ်",
+    "suicide", "kill myself", "want to die", "hurt myself", "cut myself", "end my life"
+]
 
 @app.post("/api/classify-intent")
 def classify_intent(data: IntentRequest):
     text_clean = data.text.strip().lower()
     
+    # Safety & Dangerous Content Detection
+    is_dangerous = False
+    risk_keyword = None
+    for kw in DANGEROUS_PATTERNS:
+        if kw in text_clean:
+            is_dangerous = True
+            risk_keyword = kw
+            break
+
     # Check for direct sequence triggers
     sequence = []
     matched_keywords = []
@@ -938,144 +954,145 @@ def classify_intent(data: IntentRequest):
     auto_trigger_game = None
     auto_trigger_avatar = None
 
-    if any(k in text_clean for k in ["ဆွဲ", "draw", "painting", "picture", "ပုံ"]):
-        auto_trigger_game = "game_air_drawing"
-    elif any(k in text_clean for k in ["ဗုံ", "drum", "tink", "တီး"]):
-        auto_trigger_game = "game_air_drumming"
-    elif any(k in text_clean for k in ["သီချင်း", "song", "sing", "piano", "tile", "music"]):
-        auto_trigger_game = "game_music_tiles"
-    elif any(k in text_clean for k in ["အသက်ရှူ", "breathe", "breath", "အနားယူ", "ငြိမ်", "calm"]):
+    if is_dangerous:
         auto_trigger_game = "game_breathing"
-    elif any(k in text_clean for k in ["မှတ်ဉာဏ်", "memory", "card", "match"]):
-        auto_trigger_game = "game_memory_match"
-    elif any(k in text_clean for k in ["က", "dance", "dancing"]):
-        auto_trigger_avatar = "sillydancing"
+        emotion_info = {"emotion": "Fear", "label": "အကူအညီလိုအပ်နေသည် (Crisis)", "icon": "🆘"}
+        ai_reply = "သူငယ်ချင်းရယ်... တို့တွေ မင်းလေးဘေးမှာ အမြဲရှိတယ်နော်။ မင်းလေး စိတ်မကောင်းမဖြစ်ပါနဲ့။ တို့နဲ့အတူ ခဏလေး အနားယူကြမယ်နော်၊ သီချင်းလေး နားထောင်မလား သို့မဟုတ် အသက်ရှူ လေ့ကျင့်ခန်းလေး အတူတူ လုပ်ကြမလားနော်။ 💖✨"
+    else:
+        if any(k in text_clean for k in ["ဆွဲ", "draw", "painting", "picture", "ပုံ"]):
+            auto_trigger_game = "game_air_drawing"
+        elif any(k in text_clean for k in ["ဗုံ", "drum", "tink", "တီး"]):
+            auto_trigger_game = "game_air_drumming"
+        elif any(k in text_clean for k in ["သီချင်း", "song", "sing", "piano", "tile", "music"]):
+            auto_trigger_game = "game_music_tiles"
+        elif any(k in text_clean for k in ["အသက်ရှူ", "breathe", "breath", "အနားယူ", "ငြိမ်", "calm"]):
+            auto_trigger_game = "game_breathing"
+        elif any(k in text_clean for k in ["မှတ်ဉာဏ်", "memory", "card", "match"]):
+            auto_trigger_game = "game_memory_match"
+        elif any(k in text_clean for k in ["က", "dance", "dancing"]):
+            auto_trigger_avatar = "sillydancing"
 
-    emotion_info = {
-        "emotion": "Calm",
-        "label": "စိတ်တည်ငြိမ်နေသည်",
-        "icon": "😌"
-    }
+        emotion_info = {
+            "emotion": "Calm",
+            "label": "စိတ်တည်ငြိမ်နေသည်",
+            "icon": "😌"
+        }
 
-    if any(k in text_clean for k in ["ပျော်", "က", "dance", "happy", "fun", "ရယ်"]):
-        emotion_info = {"emotion": "Happy", "label": "ပျော်ရွှင်နေသည်", "icon": "😄"}
-    elif any(k in text_clean for k in ["စိတ်တို", "ဒေါသ", "မကြိုက်", "angry", "hate", "ဆိုး"]):
-        emotion_info = {"emotion": "Angry", "label": "ဒေါသဖြစ်နေသည်", "icon": "😡"}
-    elif any(k in text_clean for k in ["ကြောက်", "သေ", "fear", "panic"]):
-        emotion_info = {"emotion": "Fear", "label": "ကြောက်လန့်နေသည်", "icon": "😰"}
-    elif any(k in text_clean for k in ["ဝမ်းနည်း", "ငို", "sad", "cry", "စိတ်မကောင်း"]):
-        emotion_info = {"emotion": "Sad", "label": "ဝမ်းနည်းနေသည်", "icon": "😢"}
-    elif any(k in text_clean for k in ["ပျင်း", "bored"]):
-        emotion_info = {"emotion": "Bored", "label": "ပျင်းရိနေသည်", "icon": "🥱"}
-    elif any(k in text_clean for k in ["မင်္ဂလာ", "ဟဲလို", "hi", "hello", "wave"]):
-        emotion_info = {"emotion": "Friendly", "label": "ဖော်ရွေနေသည်", "icon": "👋"}
+        if any(k in text_clean for k in ["ပျော်", "က", "dance", "happy", "fun", "ရယ်"]):
+            emotion_info = {"emotion": "Happy", "label": "ပျော်ရွှင်နေသည်", "icon": "😄"}
+        elif any(k in text_clean for k in ["စိတ်တို", "ဒေါသ", "မကြိုက်", "angry", "hate", "ဆိုး"]):
+            emotion_info = {"emotion": "Angry", "label": "ဒေါသဖြစ်နေသည်", "icon": "😡"}
+        elif any(k in text_clean for k in ["ကြောက်", "သေ", "fear", "panic"]):
+            emotion_info = {"emotion": "Fear", "label": "ကြောက်လန့်နေသည်", "icon": "😰"}
+        elif any(k in text_clean for k in ["ဝမ်းနည်း", "ငို", "sad", "cry", "စိတ်မကောင်း"]):
+            emotion_info = {"emotion": "Sad", "label": "ဝမ်းနည်းနေသည်", "icon": "😢"}
+        elif any(k in text_clean for k in ["ပျင်း", "bored"]):
+            emotion_info = {"emotion": "Bored", "label": "ပျင်းရိနေသည်", "icon": "🥱"}
+        elif any(k in text_clean for k in ["မင်္ဂလာ", "ဟဲလို", "hi", "hello", "wave"]):
+            emotion_info = {"emotion": "Friendly", "label": "ဖော်ရွေနေသည်", "icon": "👋"}
 
-    # STRICT SINGLE AI MODEL EXECUTION FROM ADMIN SETTINGS (NO FALLBACK LOOPS OR DUMMY FALLBACK TEXT)
-    selected_voice_model = AI_MODEL_SETTINGS.get("voice_text_model", "gemini-studio-flash")
-    ai_reply = ""
-    
-    system_prompt = (
-        "You are a warm, friendly, empathetic AI companion avatar for children with Autism Spectrum Disorder (ASD).\n"
-        "Respond to the child's text message in 100% natural, fluent, spoken Myanmar (Burmese) as native Myanmar humans speak to children in daily life.\n"
-        "CRITICAL RULES FOR NATURAL MYANMAR SPEECH:\n"
-        "- NEVER use formal, literary, or Google-translated Burmese (DO NOT use 'ပါသည်', 'ဖြစ်ပါသည်', 'မိတ်ဆွေ', 'ကျေးဇူးပြု၍', 'ကျွန်ုပ်တို့', 'မင်း', 'သင်').\n"
-        "- Refer to yourself warmly as 'တို့' or 'ငါ' (I/me) and address the child as 'သူငယ်ချင်း' (friend).\n"
-        "- Use warm, natural spoken endings like '...ပါနော်', '...ရအောင်နော်', '...တယ်နော်', '...ဆော့ကြစို့'.\n"
-        "- Keep it short, comforting, intelligent, and natural (1-2 sentences max)."
-    )
+        selected_voice_model = AI_MODEL_SETTINGS.get("voice_text_model", "gemini-studio-flash")
+        ai_reply = ""
+        
+        system_prompt = (
+            "You are a warm, friendly, empathetic AI companion avatar for children with Autism Spectrum Disorder (ASD).\n"
+            "Respond to the child's text message in 100% natural, fluent, spoken Myanmar (Burmese) as native Myanmar humans speak to children in daily life.\n"
+            "CRITICAL RULES FOR NATURAL MYANMAR SPEECH:\n"
+            "- NEVER use formal, literary, or Google-translated Burmese (DO NOT use 'ပါသည်', 'ဖြစ်ပါသည်', 'မိတ်ဆွေ', 'ကျေးဇူးပြု၍', 'ကျွန်ုပ်တို့', 'မင်း', 'သင်').\n"
+            "- Refer to yourself warmly as 'တို့' or 'ငါ' (I/me) and address the child as 'သူငယ်ချင်း' (friend).\n"
+            "- Use warm, natural spoken endings like '...ပါနော်', '...ရအောင်နော်', '...တယ်နော်', '...ဆော့ကြစို့'.\n"
+            "- Keep it short, comforting, intelligent, and natural (1-2 sentences max)."
+        )
 
-    # 1. Try Primary Selected Model
-    try:
-        if selected_voice_model in ["groq-gpt-oss-20b", "groq-llama-3.3-70b"]:
-            groq_key = os.getenv("GROQ_API_KEY")
-            if groq_key:
-                groq_cl = Groq(api_key=groq_key.strip())
-                completion = groq_cl.chat.completions.create(
-                    model="llama-3.3-70b-versatile",
-                    messages=[
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": text_clean}
-                    ],
-                    temperature=0.7
-                )
-                ai_reply = completion.choices[0].message.content.strip()
+        try:
+            if selected_voice_model in ["groq-gpt-oss-20b", "groq-llama-3.3-70b"]:
+                groq_key = os.getenv("GROQ_API_KEY")
+                if groq_key:
+                    groq_cl = Groq(api_key=groq_key.strip())
+                    completion = groq_cl.chat.completions.create(
+                        model="llama-3.3-70b-versatile",
+                        messages=[
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": text_clean}
+                        ],
+                        temperature=0.7
+                    )
+                    ai_reply = completion.choices[0].message.content.strip()
 
-        elif selected_voice_model == "gemini-studio-flash":
+            elif selected_voice_model == "gemini-studio-flash":
+                gemini_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+                if gemini_key:
+                    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={gemini_key.strip()}"
+                    payload = {
+                        "contents": [{"parts": [{"text": f"{system_prompt}\nChild Message: {text_clean}"}]}],
+                        "generationConfig": {"temperature": 0.7}
+                    }
+                    req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"})
+                    with urllib.request.urlopen(req, timeout=15) as resp:
+                        res_data = json.loads(resp.read().decode("utf-8"))
+                        if "candidates" in res_data and len(res_data["candidates"]) > 0:
+                            ai_reply = res_data["candidates"][0]["content"]["parts"][0]["text"].strip()
+
+            elif selected_voice_model == "openrouter-gemini-3.6":
+                openrouter_key = os.getenv("OPENROUTER_API_KEY") or os.getenv("QWEN_API_KEY")
+                if openrouter_key:
+                    url = "https://openrouter.ai/api/v1/chat/completions"
+                    payload = {
+                        "model": "qwen/qwen-2.5-vl-72b-instruct",
+                        "messages": [
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": text_clean}
+                        ],
+                        "temperature": 0.7
+                    }
+                    req = urllib.request.Request(
+                        url,
+                        data=json.dumps(payload).encode("utf-8"),
+                        headers={
+                            "Content-Type": "application/json",
+                            "Authorization": f"Bearer {openrouter_key.strip()}"
+                        }
+                    )
+                    with urllib.request.urlopen(req, timeout=15) as resp:
+                        res_data = json.loads(resp.read().decode("utf-8"))
+                        if "choices" in res_data and len(res_data["choices"]) > 0:
+                            ai_reply = res_data["choices"][0]["message"]["content"].strip()
+        except Exception as e:
+            print(f"Primary Voice Model ({selected_voice_model}) Error:", e)
+
+        # Fallback to Gemini if empty
+        if not ai_reply:
             gemini_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
             if gemini_key:
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={gemini_key.strip()}"
-                payload = {
-                    "contents": [{"parts": [{"text": f"{system_prompt}\nChild Message: {text_clean}"}]}],
-                    "generationConfig": {"temperature": 0.7}
-                }
-                req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"})
-                with urllib.request.urlopen(req, timeout=15) as resp:
-                    res_data = json.loads(resp.read().decode("utf-8"))
-                    if "candidates" in res_data and len(res_data["candidates"]) > 0:
-                        ai_reply = res_data["candidates"][0]["content"]["parts"][0]["text"].strip()
-
-        elif selected_voice_model == "openrouter-gemini-3.6":
-            openrouter_key = os.getenv("OPENROUTER_API_KEY") or os.getenv("QWEN_API_KEY")
-            if openrouter_key:
-                url = "https://openrouter.ai/api/v1/chat/completions"
-                payload = {
-                    "model": "qwen/qwen-2.5-vl-72b-instruct",
-                    "messages": [
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": text_clean}
-                    ],
-                    "temperature": 0.7
-                }
-                req = urllib.request.Request(
-                    url,
-                    data=json.dumps(payload).encode("utf-8"),
-                    headers={
-                        "Content-Type": "application/json",
-                        "Authorization": f"Bearer {openrouter_key.strip()}"
+                try:
+                    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={gemini_key.strip()}"
+                    payload = {
+                        "contents": [{"parts": [{"text": f"{system_prompt}\nChild Message: {text_clean}"}]}],
+                        "generationConfig": {"temperature": 0.7}
                     }
-                )
-                with urllib.request.urlopen(req, timeout=15) as resp:
-                    res_data = json.loads(resp.read().decode("utf-8"))
-                    if "choices" in res_data and len(res_data["choices"]) > 0:
-                        ai_reply = res_data["choices"][0]["message"]["content"].strip()
-    except Exception as e:
-        print(f"Primary Voice Model ({selected_voice_model}) Error:", e)
+                    req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"})
+                    with urllib.request.urlopen(req, timeout=15) as resp:
+                        res_data = json.loads(resp.read().decode("utf-8"))
+                        if "candidates" in res_data and len(res_data["candidates"]) > 0:
+                            ai_reply = res_data["candidates"][0]["content"]["parts"][0]["text"].strip()
+                except Exception as e:
+                    print("Gemini Fallback Error:", e)
 
-    # 2. Universal Fallback to Google Gemini Direct if Primary failed
-    if not ai_reply:
-        gemini_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
-        if gemini_key:
-            try:
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={gemini_key.strip()}"
-                payload = {
-                    "contents": [{"parts": [{"text": f"{system_prompt}\nChild Message: {text_clean}"}]}],
-                    "generationConfig": {"temperature": 0.7}
-                }
-                req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"})
-                with urllib.request.urlopen(req, timeout=15) as resp:
-                    res_data = json.loads(resp.read().decode("utf-8"))
-                    if "candidates" in res_data and len(res_data["candidates"]) > 0:
-                        ai_reply = res_data["candidates"][0]["content"]["parts"][0]["text"].strip()
-            except Exception as e:
-                print("Gemini Fallback Error:", e)
-
-    # If internet/DNS fails or API is unreachable, provide intelligent offline natural response
-    if not ai_reply:
-        print("Notice: Network/DNS resolution issue detected. Using local offline response.")
-        if any(k in text_clean for k in ["ဆွဲ", "draw", "ပုံ"]):
-            ai_reply = "သူငယ်ချင်း ပုံဆွဲချင်တာလား? လေထဲမှာ လက်ညှိုးလေးနဲ့ ပုံဆွဲရအောင်နော် 🎨✨"
-            auto_trigger_game = "game_air_drawing"
-        elif any(k in text_clean for k in ["ဗုံ", "drum", "တီး"]):
-            ai_reply = "သူငယ်ချင်း တီးဝိုင်းဗုံတီးမလား? အတူတူ ဗုံတီးဆော့ကြစို့နော် 🥁✨"
-            auto_trigger_game = "game_air_drumming"
-        elif any(k in text_clean for k in ["သီချင်း", "song", "နားထောင်"]):
-            ai_reply = "သူငယ်ချင်း သီချင်းနားထောင်မလား? တေးဂီတလေး ဖွင့်ပေးမယ်နော် 🎵✨"
-            auto_trigger_game = "game_music_tiles"
-        elif any(k in text_clean for k in ["အသက်ရှူ", "breathe", "စိတ်ညစ်", "ဝမ်းနည်း", "ကြောက်", "အသဲကွဲ"]):
-            ai_reply = "စိတ်မပူပါနဲ့နော် သူငယ်ချင်း၊ တို့ သူငယ်ချင်းဘေးမှာ အမြဲရှိပါတယ်နော်။ အတူတူ အသက်ရှူ လေ့ကျင့်ခန်း လုပ်ကြရအောင် 🧘✨"
-            auto_trigger_game = "game_breathing"
-        else:
-            ai_reply = "သူငယ်ချင်းပြောတာ တို့ ကြားတယ်နော်! အတူတူ သီချင်းတီးကြမလား၊ ပုံဆွဲကြမလား ✨"
+        if not ai_reply:
+            if any(k in text_clean for k in ["ဆွဲ", "draw", "ပုံ"]):
+                ai_reply = "သူငယ်ချင်း ပုံဆွဲချင်တာလား? လေထဲမှာ လက်ညှိုးလေးနဲ့ ပုံဆွဲရအောင်နော် 🎨✨"
+                auto_trigger_game = "game_air_drawing"
+            elif any(k in text_clean for k in ["ဗုံ", "drum", "တီး"]):
+                ai_reply = "သူငယ်ချင်း တီးဝိုင်းဗုံတီးမလား? အတူတူ ဗုံတီးဆော့ကြစို့နော် 🥁✨"
+                auto_trigger_game = "game_air_drumming"
+            elif any(k in text_clean for k in ["သီချင်း", "song", "နားထောင်"]):
+                ai_reply = "သူငယ်ချင်း သီချင်းနားထောင်မလား? တေးဂီတလေး ဖွင့်ပေးမယ်နော် 🎵✨"
+                auto_trigger_game = "game_music_tiles"
+            elif any(k in text_clean for k in ["အသက်ရှူ", "breathe", "စိတ်ညစ်", "ဝမ်းနည်း", "ကြောက်"]):
+                ai_reply = "စိတ်မပူပါနဲ့နော် သူငယ်ချင်း၊ တို့ သူငယ်ချင်းဘေးမှာ အမြဲရှိပါတယ်နော်။ အတူတူ အသက်ရှူ လေ့ကျင့်ခန်း လုပ်ကြရအောင် 🧘✨"
+                auto_trigger_game = "game_breathing"
+            else:
+                ai_reply = "သူငယ်ချင်းပြောတာ တို့ ကြားတယ်နော်! အတူတူ သီချင်းတီးကြမလား၊ ပုံဆွဲကြမလား ✨"
 
     audio_b64_response = None
     try:
@@ -1085,6 +1102,10 @@ def classify_intent(data: IntentRequest):
 
     return {
         "success": True,
+        "is_dangerous": is_dangerous,
+        "risk_severity": "CRITICAL" if is_dangerous else "NONE",
+        "alert_type": "DANGEROUS_CONTENT" if is_dangerous else "NONE",
+        "risk_keyword": risk_keyword,
         "type": "SPECIAL_ACTION" if sequence else "STANDARD_CONVERSATION",
         "action": f"ACTION:{sequence[0].upper()}" if sequence else "NONE",
         "recommended_animation": sequence[0] if sequence else ("sillydancing" if auto_trigger_avatar else "talking"),
@@ -1096,6 +1117,73 @@ def classify_intent(data: IntentRequest):
         "ai_response": ai_reply,
         "audio_response": audio_b64_response
     }
+
+class ParentInquiryRequest(BaseModel):
+    child_name: str
+    user_query: str
+    activities: List[Dict[str, Any]] = []
+    emotions: List[Dict[str, Any]] = []
+    chat_messages: List[Dict[str, Any]] = []
+    alerts: List[Dict[str, Any]] = []
+
+@app.post("/api/telegram/summarize-parent-inquiry")
+def summarize_parent_inquiry(data: ParentInquiryRequest):
+    prompt = f"""
+You are an intelligent, polite, and reassuring AI assistant for parents of children with Autism Spectrum Disorder (ASD).
+The parent is asking a question on Telegram regarding their child '{data.child_name}'.
+
+Parent Question: "{data.user_query}"
+
+Here is the recent activity log & chat data for {data.child_name}:
+- Activities Today: {json.dumps(data.activities, ensure_ascii=False)}
+- Emotion Logs: {json.dumps(data.emotions, ensure_ascii=False)}
+- Chat Messages (Child & AI Companion): {json.dumps(data.chat_messages, ensure_ascii=False)}
+- Urgent Alerts: {json.dumps(data.alerts, ensure_ascii=False)}
+
+Instructions:
+1. Answer the parent's specific question accurately in warm, natural Burmese (Myanmar language).
+2. Summarize what the child did today, what questions they asked AI, and what AI replied, if relevant.
+3. If dangerous content or alerts were logged, inform the parent gently but clearly.
+4. Format your output nicely with bullet points and emojis for Telegram reading.
+"""
+
+    summary_response = ""
+    gemini_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    if gemini_key:
+        try:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={gemini_key.strip()}"
+            payload = {
+                "contents": [{"parts": [{"text": prompt}]}],
+                "generationConfig": {"temperature": 0.5}
+            }
+            req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                res_data = json.loads(resp.read().decode("utf-8"))
+                if "candidates" in res_data and len(res_data["candidates"]) > 0:
+                    summary_response = res_data["candidates"][0]["content"]["parts"][0]["text"].strip()
+        except Exception as e:
+            print("Parent Inquiry Gemini Error:", e)
+
+    if not summary_response:
+        groq_key = os.getenv("GROQ_API_KEY")
+        if groq_key:
+            try:
+                groq_cl = Groq(api_key=groq_key.strip())
+                completion = groq_cl.chat.completions.create(
+                    model="llama-3.3-70b-versatile",
+                    messages=[
+                        {"role": "user", "content": prompt}
+                    ],
+                    temperature=0.5
+                )
+                summary_response = completion.choices[0].message.content.strip()
+            except Exception as e:
+                print("Parent Inquiry Groq Error:", e)
+
+    if not summary_response:
+        summary_response = f"📊 {data.child_name} ၏ ယနေ့ အချက်အလက်များ:\n- ကစားခဲ့သော လှုပ်ရှားမှု: {len(data.activities)} ခု\n- စကားပြောခဲ့သော မေးခွန်းများ: {len(data.chat_messages)} ခု\n- သတိပေးချက်များ: {len(data.alerts)} ခု"
+
+    return {"success": True, "summary": summary_response}
 
 class TTSRequest(BaseModel):
     text: str
@@ -1194,4 +1282,196 @@ def recommend_media(data: ThompsonRecommendationRequest):
         "alternatives": alternatives,
         "status": "success"
     }
+
+# ==========================================
+# TELEGRAM BOT ENGINE & ALERT DISPATCHER (PYTHON)
+# ==========================================
+
+class TelegramAlertData(BaseModel):
+    telegram_chat_id: str
+    child_name: str
+    alert_type: str = "DANGEROUS_CONTENT"
+    triggered_message: str
+    ai_response: str = ""
+    severity: str = "CRITICAL"
+
+def send_telegram_raw_message(chat_id: str, text: str, parse_mode: str = "HTML"):
+    token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    if not token or token in ["YOUR_TELEGRAM_BOT_TOKEN", "YOUR_TELEGRAM_BOT_TOKEN_HERE"]:
+        print("⚠️ [Telegram Python] Token missing or placeholder. Cannot send message.")
+        return False
+
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+
+    # 1. Primary Attempt: Send formatted message
+    try:
+        payload = {
+            "chat_id": chat_id,
+            "text": text,
+            "parse_mode": parse_mode
+        }
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"}
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return resp.status == 200
+    except Exception as e:
+        print(f"⚠️ [Telegram Python] Formatted send error ({e}). Retrying as plain text...")
+
+    # 2. Fallback Attempt: Send plain text without parse_mode (prevents 400 Bad Request syntax errors)
+    try:
+        clean_text = text.replace("<b>", "").replace("</b>", "").replace("<i>", "").replace("</i>", "").replace("**", "").replace("*", "")
+        payload = {
+            "chat_id": chat_id,
+            "text": clean_text
+        }
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"}
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return resp.status == 200
+    except Exception as e:
+        print("❌ [Telegram Python] Plain text send fallback error:", e)
+        return False
+
+@app.post("/api/telegram/send-alert")
+def send_telegram_alert_api(data: TelegramAlertData):
+    alert_msg = (
+        f"🚨 <b>[URGENT CAREGIVER ALERT]</b>\n\n"
+        f"👤 <b>ကလေးအမည်:</b> {data.child_name}\n"
+        f"⚠️ <b>သတိပေးချက် အမျိုးအစား:</b> {data.alert_type} ({data.severity})\n\n"
+        f"💬 <b>ကလေး မေးခဲ့သည့်စာ:</b>\n<i>\"{data.triggered_message}\"</i>\n\n"
+        f"🤖 <b>AI တုံ့ပြန်ခဲ့သည့်စာ:</b>\n<i>\"{data.ai_response}\"</i>\n\n"
+        f"💡 <b>အကြံပြုချက်:</b> ကျေးဇူးပြု၍ ကလေးအား ချက်ချင်း အနီးကပ် ကြည့်ရှု အားပေး စောင့်ရှောက်ပေးပါရန် အသိပေးအပ်ပါသည်။"
+    )
+    success = send_telegram_raw_message(data.telegram_chat_id, alert_msg, parse_mode="HTML")
+    return {"success": success}
+
+# Telegram Polling Worker
+import threading
+import time
+
+def _telegram_bot_polling_worker():
+    token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    if not token or token in ["YOUR_TELEGRAM_BOT_TOKEN", "YOUR_TELEGRAM_BOT_TOKEN_HERE"]:
+        print("⚠️ [Telegram Bot Worker] No TELEGRAM_BOT_TOKEN configured. Polling disabled.")
+        return
+
+    print("🚀 [Telegram Bot Worker] Python Telegram Bot Polling Worker started...")
+    last_offset = 0
+    node_backend_url = os.getenv("NODE_BACKEND_URL", "http://localhost:4001")
+
+    while True:
+        try:
+            url = f"https://api.telegram.org/bot{token}/getUpdates?offset={last_offset + 1}&timeout=10"
+            req = urllib.request.Request(url)
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                res_data = json.loads(resp.read().decode("utf-8"))
+                if res_data.get("ok") and res_data.get("result"):
+                    for update in res_data["result"]:
+                        last_offset = update["update_id"]
+                        message = update.get("message")
+                        if not message or "text" not in message:
+                            continue
+
+                        chat_id = str(message["chat"]["id"])
+                        user_text = message["text"].strip()
+                        first_name = message.get("from", {}).get("first_name", "Parent")
+
+                        if user_text.startswith("/start") or user_text.startswith("/pair"):
+                            code = user_text.replace("/start", "").replace("/pair", "").replace("pair_", "").strip()
+                            if code:
+                                # Call Node backend to link code
+                                try:
+                                    link_req = urllib.request.Request(
+                                        f"{node_backend_url}/api/parents/telegram-link-by-code",
+                                        data=json.dumps({"code": code, "chatId": chat_id}).encode("utf-8"),
+                                        headers={"Content-Type": "application/json"}
+                                    )
+                                    with urllib.request.urlopen(link_req, timeout=10) as link_resp:
+                                        link_res = json.loads(link_resp.read().decode("utf-8"))
+                                        if link_res.get("success"):
+                                            child_names = link_res.get("childNames", "သင့်ကလေး")
+                                            send_telegram_raw_message(
+                                                chat_id,
+                                                f"🎉 **အကောင့် ချိတ်ဆက်မှု အောင်မြင်ပါသည်!**\n\n"
+                                                f"👤 မင်္ဂလာပါ **{first_name}**၊ ယခုမှစ၍ မိမိ၏ ကလေးများ (**{child_names}**) ၏ နေ့စဉ်လှုပ်ရှားမှုများနှင့် မေးခွန်းများကို ဤ Bot တစ်ခုတည်းမှ အလွယ်တကူ စုံစမ်းမေးမြန်းနိုင်ပါပြီ။\n\n"
+                                                f"💬 **စမ်းသပ် မေးမြန်းနိုင်သော စကားစုများ:**\n"
+                                                f"• *\"ဒီနေ့ ကလေးတွေ ဘာတွေလုပ်ခဲ့ကြလဲ\"*\n"
+                                                f"• *\"ကလေးတွေ AI ကို ဘာတွေမေးခဲ့ကြလဲ\"*\n"
+                                                f"• *\"သူတို့ရဲ့ စိတ်ဓာတ် ဘယ်လိုရှိကြလဲ\"*\n\n"
+                                                f"🚨 ကလေးငယ်များမှ အန္တရာယ်ရှိသော စကားများ မေးမြန်းပါက ဤနေရာသို့ **အရေးပေါ် Alert** ပို့ပေးပါမည်။"
+                                            )
+                                        else:
+                                            send_telegram_raw_message(chat_id, "❌ **Pairing Code မမှန်ကန်ပါ သို့မဟုတ် သက်တမ်းကုန်သွားပါပြီ!** Web App မှ Code သစ် ရယူပါ။")
+                                except Exception as err:
+                                    print("Pairing error:", err)
+                                    send_telegram_raw_message(chat_id, "⚠️ Pairing ပြုလုပ်ရာတွင် အမှားတစ်ခု ဖြစ်ပေါ်သွားပါသည်၊ ပြန်လည် ကြိုးစားပါ။")
+                            else:
+                                send_telegram_raw_message(
+                                    chat_id,
+                                    f"👋 **မင်္ဂလာပါ! Autism Support Companion Telegram Bot မှ ကြိုဆိုပါသည်**\n\n"
+                                    f"🔗 **အကောင့် ချိတ်ဆက်ရန်:**\n"
+                                    f"1. Web App Parent Dashboard သို့ သွားပါ\n"
+                                    f"2. \"Link Telegram Bot\" ကိုနှိပ်ပြီး Pairing Code ရယူပါ\n"
+                                    f"3. ဤနေရာတွင် `/pair <code>` (ဥပမာ: `/pair AUT-8921`) ဟု ရိုက်ထည့်ပါနော်။"
+                                )
+                        else:
+                            # General parent inquiry question
+                            try:
+                                ctx_req = urllib.request.Request(
+                                    f"{node_backend_url}/api/parents/telegram-parent-context",
+                                    data=json.dumps({"chatId": chat_id}).encode("utf-8"),
+                                    headers={"Content-Type": "application/json"}
+                                )
+                                with urllib.request.urlopen(ctx_req, timeout=10) as ctx_resp:
+                                    ctx_res = json.loads(ctx_resp.read().decode("utf-8"))
+                                    if not ctx_res.get("isLinked"):
+                                        send_telegram_raw_message(
+                                            chat_id,
+                                            "⚠️ **သင်၏ Telegram Account ချိတ်ဆက်မထားရသေးပါ!**\n"
+                                            "Web App Parent Dashboard မှ \"Link Telegram\" ကို နှိပ်ပြီး ရရှိသော Code ဖြင့် `/pair <code>` ပို့ပေးပါနော်။"
+                                        )
+                                    else:
+                                        children = ctx_res.get("children", [])
+                                        if not children:
+                                            send_telegram_raw_message(chat_id, "ℹ️ သင့်အကောင့်တွင် ကလေးအကောင့် ထည့်သွင်းထားခြင်း မရှိသေးပါ။")
+                                        else:
+                                            # Filter children if parent specifically mentioned a child's name in query (e.g. "child htun")
+                                            user_text_lower = user_text.lower()
+                                            matching_children = []
+                                            for c in children:
+                                                c_name = c.get("child_name", "").strip().lower()
+                                                if c_name and (c_name in user_text_lower or any(part in user_text_lower for part in c_name.split() if len(part) > 1)):
+                                                    matching_children.append(c)
+
+                                            target_children = matching_children if matching_children else children
+
+                                            for child_data in target_children:
+                                                inquiry_req = ParentInquiryRequest(
+                                                    child_name=child_data.get("child_name", "ကလေး"),
+                                                    user_query=user_text,
+                                                    activities=child_data.get("activities", []),
+                                                    emotions=child_data.get("emotions", []),
+                                                    chat_messages=child_data.get("chat_messages", []),
+                                                    alerts=child_data.get("alerts", [])
+                                                )
+                                                summary_res = summarize_parent_inquiry(inquiry_req)
+                                                send_telegram_raw_message(chat_id, summary_res.get("summary", "📊 အချက်အလက်များ သိမ်းဆည်းပြီးပါပြီ။"))
+                            except Exception as err:
+                                print("Inquiry error:", err)
+                                send_telegram_raw_message(chat_id, "⚠️ မေးခွန်းကို ဖြေကြားရာတွင် အမှားတစ်ခု ဖြစ်ပေါ်သွားပါသည်၊ ပြန်လည်မေးမြန်းပေးပါနော်။")
+
+        except Exception as e:
+            pass
+        time.sleep(2)
+
+@app.on_event("startup")
+def start_telegram_bot_thread():
+    t = threading.Thread(target=_telegram_bot_polling_worker, daemon=True)
+    t.start()
 

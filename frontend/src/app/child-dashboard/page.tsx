@@ -247,6 +247,18 @@ export default function ChildDashboardPage() {
     }
   }, [router]);
 
+  // Child Logout Handler
+  const handleChildLogout = () => {
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("active_child_token");
+      localStorage.removeItem("active_child_id");
+      localStorage.removeItem("active_child_name");
+      localStorage.removeItem("active_child_profile");
+      localStorage.removeItem("active_child_prefs");
+      router.push("/child-login");
+    }
+  };
+
   // Full Screen Mode Toggle Handler
   const toggleFullScreen = () => {
     if (typeof document !== "undefined") {
@@ -428,14 +440,24 @@ export default function ChildDashboardPage() {
   }, []);
 
   // Persist Chat Message Helper
-  const persistMessageToBackend = async (sender: "companion" | "child", text: string) => {
-    const activeChildId = typeof window !== "undefined" ? localStorage.getItem("active_child_id") : null;
+  const persistMessageToBackend = async (
+    sender: "companion" | "child",
+    text: string,
+    extra?: { isDangerous?: boolean; aiResponse?: string; alertType?: string }
+  ) => {
+    const activeChildId = typeof window !== "undefined" ? (localStorage.getItem("active_child_id") || "sample-child-id-123") : "sample-child-id-123";
     if (!activeChildId || !text || !text.trim()) return;
     try {
       await fetch(`http://localhost:4001/api/children/${activeChildId}/chat-history`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sender, text })
+        body: JSON.stringify({
+          sender,
+          text,
+          isDangerous: extra?.isDangerous || false,
+          aiResponse: extra?.aiResponse,
+          alertType: extra?.alertType
+        })
       });
     } catch (e) {
       console.warn("Failed to persist chat message:", e);
@@ -815,10 +837,11 @@ export default function ChildDashboardPage() {
     // Call Backend AI Intent API for Conversational Myanmar AI Response
     setIsAiThinking(true);
     try {
+      const activeChildId = typeof window !== "undefined" ? (localStorage.getItem("active_child_id") || "sample-child-id-123") : "sample-child-id-123";
       const res = await fetch("http://localhost:4001/api/classify-intent", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text })
+        body: JSON.stringify({ text, child_id: activeChildId })
       });
 
       if (res.ok) {
@@ -842,6 +865,14 @@ export default function ChildDashboardPage() {
             timestamp: timeStr,
           };
           setMessages((prev) => [...prev, replyMsg]);
+
+          if (data.is_dangerous) {
+            persistMessageToBackend("child", text, {
+              isDangerous: true,
+              aiResponse: replyText,
+              alertType: data.alert_type || "DANGEROUS_CONTENT"
+            });
+          }
           persistMessageToBackend("companion", replyText);
 
           // Play high quality Edge TTS audio if available, else Web Speech fallback
@@ -1296,7 +1327,7 @@ export default function ChildDashboardPage() {
           </div>
 
           {/* Sidebar Bottom Profile Section */}
-          <div className="pt-3 border-t border-white/10 space-y-1">
+          <div className="pt-3 border-t border-white/10 space-y-2">
             <div 
               onClick={() => setShowChildProfileModal(true)}
               className="flex items-center gap-3 p-2.5 rounded-2xl hover:bg-white/10 transition cursor-pointer"
@@ -1311,6 +1342,14 @@ export default function ChildDashboardPage() {
                 <p className="text-[10px] text-slate-400 truncate">Autism Care Profile</p>
               </div>
             </div>
+
+            <button
+              onClick={handleChildLogout}
+              className="w-full p-2.5 bg-rose-950/40 hover:bg-rose-900/60 border border-rose-500/30 rounded-2xl text-rose-300 text-xs font-bold flex items-center gap-2 transition cursor-pointer"
+            >
+              <LogOut className="h-4 w-4 text-rose-400" />
+              <span>အကောင့်မှ ထွက်မည် (Logout)</span>
+            </button>
           </div>
         </aside>
       )}
@@ -1429,6 +1468,15 @@ export default function ChildDashboardPage() {
               title="Full Screen Mode"
             >
               {isFullscreen ? <Shrink className="w-3.5 h-3.5" /> : <Expand className="w-3.5 h-3.5" />}
+            </button>
+
+            <button
+              onClick={handleChildLogout}
+              className="flex items-center gap-1 px-3 py-1 rounded-full bg-rose-950/80 hover:bg-rose-900 text-rose-300 text-xs font-bold border border-rose-500/40 transition cursor-pointer shadow-md"
+              title="အကောင့်မှ ထွက်မည် (Logout)"
+            >
+              <LogOut className="w-3.5 h-3.5 text-rose-400" />
+              <span>ထွက်မည်</span>
             </button>
           </div>
         </header>
@@ -1875,6 +1923,14 @@ export default function ChildDashboardPage() {
                 className="w-full py-2.5 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-extrabold text-xs rounded-xl shadow-lg transition active:scale-95 border border-purple-400/40 cursor-pointer flex items-center justify-center gap-1.5"
               >
                 <span>🎭 Change 3D Avatar</span>
+              </button>
+
+              <button
+                onClick={handleChildLogout}
+                className="w-full py-2.5 bg-rose-950/60 hover:bg-rose-900/80 text-rose-200 border border-rose-500/40 font-extrabold text-xs rounded-xl shadow-lg transition active:scale-95 cursor-pointer flex items-center justify-center gap-1.5"
+              >
+                <LogOut className="w-3.5 h-3.5 text-rose-400" />
+                <span>အကောင့်မှ ထွက်မည် (Logout)</span>
               </button>
 
               <button
